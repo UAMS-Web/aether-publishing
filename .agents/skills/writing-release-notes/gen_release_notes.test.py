@@ -21,6 +21,8 @@ reproduction (UAMS-Web/wordpress-importer-archive#527): Windows sizes stdout to 
 console code page, and `PYTHONIOENCODING=cp1252` puts any interpreter in
 exactly that state. Against the unfixed script, any case carrying a codepoint
 outside `cp1252` dies with `UnicodeEncodeError: 'charmap' codec can't encode`.
+The cases for what the script reads (UAMS-Web/uams-claude-skills#1149) stand in for
+the Windows code page the same way, at `subprocess.run()`.
 """
 import importlib.util
 import json
@@ -31,6 +33,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 # No bytecode cache beside the imported module, so a run leaves the tree as it found it
 # (UAMS-Web/wordpress-importer-archive#1207): an untracked `__pycache__/` is staged by a broad
@@ -855,6 +858,103 @@ class DiffSignalsTest(unittest.TestCase):
 
         self.assertEqual([s for _sha, s in log], ["Serve a thing (#12)", "Merge branch 'feature'"])
         self.assertEqual(len(GEN.read_log("-", self.plain_sha)), 3)
+
+
+REAL_RUN = subprocess.run
+
+
+def run_under_cp1252(args, **kwargs):
+    """`subprocess.run()` as Windows runs it: text read with no encoding named is `cp1252`.
+
+    Applied here rather than through the locale, so the cases below fail against the unfixed
+    script on every platform. A locale would not do: macOS, Linux and, from 3.15, Python on
+    Windows all read text as UTF-8 by default.
+    """
+    if kwargs.get("text") and not kwargs.get("encoding"):
+        kwargs["encoding"] = "cp1252"
+    return REAL_RUN(args, **kwargs)
+
+
+def emit_utf8(text):
+    """A command that writes `text` to stdout as UTF-8 bytes, whatever the platform."""
+    return [sys.executable, "-c", "import sys; sys.stdout.buffer.write(bytes.fromhex(sys.argv[1]))",
+            text.encode("utf-8").hex()]
+
+
+class Utf8InputTest(unittest.TestCase):
+    """`git` and `gh` write UTF-8, and are read as UTF-8 (UAMS-Web/uams-claude-skills#1149).
+
+    Read with the Windows code page, the three bytes of U+2019 come back as three characters,
+    and the pull request title reaches the notes garbled, with exit 0.
+    """
+
+    TITLE = "Keep a tool\u2019s own exit status"
+    GARBLED = TITLE.encode("utf-8").decode("cp1252")
+
+    def setUp(self):
+        self.gh_output = ""
+
+        def fake_run(args, **kwargs):
+            return run_under_cp1252(emit_utf8(self.gh_output) if args[0] == "gh" else args, **kwargs)
+
+        patcher = mock.patch.object(GEN.subprocess, "run", fake_run)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def body(self, log, github):
+        return GEN.render(log, opts(), github, no_signals)
+
+    def test_the_stand_in_garbles_a_read_that_names_no_encoding(self):
+        """The control: a stand-in that changed nothing would pass every case below."""
+        out = subprocess.run(emit_utf8(self.TITLE), capture_output=True, text=True).stdout
+
+        self.assertEqual(out, self.GARBLED)
+        self.assertNotEqual(out, self.TITLE)
+
+    def test_a_title_from_the_rest_reader_is_unchanged_in_the_notes(self):
+        self.gh_output = json.dumps({"title": self.TITLE, "body": "", "labels": []}, ensure_ascii=False)
+
+        body = self.body([("a" * 40, "Unused (#12)")], GEN.RestGitHub(REPO))
+
+        self.assertIn(f"- {self.TITLE} [#12]", body)
+
+    def test_a_title_from_the_graphql_reader_is_unchanged_in_the_notes(self):
+        self.gh_output = json.dumps({"data": {"repository": {"p12": {"title": self.TITLE}}}}, ensure_ascii=False)
+
+        body = self.body([("a" * 40, "Unused (#12)")], GEN.GraphqlGitHub(REPO))
+
+        self.assertIn(f"- {self.TITLE} [#12]", body)
+
+    def test_a_subject_and_a_path_from_git_are_unchanged(self):
+        path = "docs/tool\u2019s.md"
+        with tempfile.TemporaryDirectory() as tmp:
+            def git(*args):
+                result = REAL_RUN(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                                  cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
+
+            root = pathlib.Path(tmp)
+            git("init", "-q", "-b", "main")
+            # By default git escapes a path outside ASCII; with this off it prints the UTF-8 bytes.
+            git("config", "core.quotePath", "false")
+            (root / "docs").mkdir()
+            (root / path).write_bytes(b"x\n")
+            git("add", "-A")
+            # From a file, so the subject reaches git as UTF-8 bytes and not through `argv`.
+            message = root / ".git" / "message"
+            message.write_bytes(self.TITLE.encode("utf-8"))
+            git("commit", "-q", "-F", str(message))
+
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                log = GEN.read_log("-", "HEAD")
+                paths, _test_lines, _other_lines = GEN.diff_signals("HEAD")
+            finally:
+                os.chdir(cwd)
+
+        self.assertIn(f"- {self.TITLE} [`", self.body(log, FakeGitHub()))
+        self.assertEqual(paths, [path])
 
 
 class CollapseTest(unittest.TestCase):
