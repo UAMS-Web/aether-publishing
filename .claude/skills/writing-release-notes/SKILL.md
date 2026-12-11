@@ -323,7 +323,8 @@ GitHub-reader cases drive the module directly, and they pin the output encoding
 (`wordpress-importer-archive#527`): the script forces UTF-8 on stdout, because Windows otherwise sizes it
 to the console code page, and any codepoint outside it dies with a `UnicodeEncodeError`: after
 doing all its work, leaving a traceback in the redirect where the notes should be. The tests
-reproduce that on any platform with `PYTHONIOENCODING=cp1252`.
+reproduce that on any platform with `PYTHONIOENCODING=cp1252`. They also pin that `git` and `gh`
+output is read as UTF-8 (UAMS-Web/uams-claude-skills#1149), which the Windows code page would garble.
 
 ## Which commit to tag
 

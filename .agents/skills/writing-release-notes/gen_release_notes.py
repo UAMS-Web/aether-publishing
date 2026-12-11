@@ -75,13 +75,17 @@ def force_utf8_stdout():
         reconfigure(encoding="utf-8", errors="strict")
 
 
+# Every read below names UTF-8, which is what `git` and `gh` write. With no encoding named,
+# Python on Windows decodes with the code page and garbles a title outside ASCII, with no
+# error (UAMS-Web/uams-claude-skills#1149).
+
 def sh(args):
-    return subprocess.run(args, capture_output=True, text=True).stdout
+    return subprocess.run(args, capture_output=True, text=True, encoding="utf-8").stdout
 
 
 def gh(args):
     """Run `gh` with `args` and return (returncode, stdout). Injectable for tests."""
-    r = subprocess.run(["gh", *args], capture_output=True, text=True)
+    r = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8")
     return r.returncode, r.stdout
 
 
@@ -544,7 +548,7 @@ def read_log(prev, new):
     """
     rng = new if prev in ("-", "", "root") else f"{prev}..{new}"
     r = subprocess.run(["git", "log", rng, "--first-parent", "--format=%H%x1f%s"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         raise LogError(f"git log failed for {rng}: {r.stderr.strip()}")
     return [tuple(line.split("\x1f", 1)) for line in r.stdout.splitlines() if "\x1f" in line]
