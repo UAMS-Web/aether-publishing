@@ -14,7 +14,14 @@
         }
     ],
     "dictionaries": ["project-words"],
-    "overrides": [],
+    "overrides": [
+        {
+            // Names that cannot be reworded (american-english-prose, first category): Packagist advisory
+            // ids that `config.audit.ignore` is keyed on.
+            "filename": ["**/composer.json"],
+            "words": ["PKSA", "qprb", "cyvr"]
+        }
+    ],
     // scripts/spell.mjs reads files with --dot so .github/ and .githooks/ are checked, which also makes
     // every other dot-path reachable. Each exclusion below is deliberate.
     // .claude/, .agents/ and .cursor/ hold the files the sync writes: their spelling is checked at
