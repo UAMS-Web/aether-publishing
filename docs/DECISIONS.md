@@ -55,3 +55,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** A one-method contract in `aether-clinical` with a required host binding, `aether-shared`, and an existing content add-on.
 
 **Companion.** `UAMS-Web/uams-statamic#1995`.
+
+## 2026-12-11: The add-on is MIT licensed, ahead of UAMS legal's decision (#2)
+
+**Decision.** `aether-publishing` is MIT licensed: a `LICENSE` file with the MIT text and `"license": "MIT"` in `composer.json`, the same text and copyright line (`University of Arkansas for Medical Sciences`, 2026) as `UAMS-Web/aether-redirects`. The README's License section names it and links the file, and `tests/Unit/ReadmeTest.php` and `tests/Unit/SubmissionReadinessTest.php` pin both.
+
+**Why.** A public Packagist package needs a declared license, and the sibling add-ons are MIT, so one license covers them all. The file can change if UAMS legal decides otherwise in `UAMS-Web/uams-statamic#261`, which no longer gates this.
+
+**Rejected.** Waiting for UAMS legal before declaring a license: the package cannot be listed without one.
+
+**Companion.** `UAMS-Web/uams-statamic#261`.

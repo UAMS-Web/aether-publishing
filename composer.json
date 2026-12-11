@@ -1,6 +1,7 @@
 {
     "name": "uams-web/aether-publishing",
     "description": "The save-time publishing workflow for UAMS Statamic sites: keeps an entry's published status in step with its visibility field and applies scheduled publishing.",
+    "license": "MIT",
     "keywords": [
         "statamic",
         "statamic-addon"
