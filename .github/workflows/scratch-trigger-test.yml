@@ -1,0 +1,8 @@
+name: Scratch trigger test
+on: [push, pull_request]
+permissions: {}
+jobs:
+  echo:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo trigger-test
