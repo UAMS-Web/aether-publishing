@@ -45,3 +45,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** A condition on the repository name: a rename of the template's name through a generated repository's files could carry the skip into it. Filling in the skeletons so that they pass: the placeholder text is what an add-on replaces. Removing the step from the template's copy: the add-ons would not inherit it.
 
 **Companion.** `UAMS-Web/statamic-addon-template#134`.
+
+## 2026-12-11: The save-time publishing workflow is its own add-on, `aether-publishing` (UAMS-Web/uams-statamic#1995)
+
+**Decision.** This repository holds the save-time publishing workflow (`SyncEntryPublishedStatus`, `ApplyScheduledPublishing` and the `scheduled_publishing` configuration), moved out of the site with handles, field names and behavior unchanged. It started from `UAMS-Web/statamic-addon-template` at `f8a4191`, with no `LICENSE` yet.
+
+**Why.** An add-on's save-time check needs `SyncEntryPublishedStatus` before the site's own listener has run, so the workflow needs a home add-ons can reach.
+
+**Rejected.** A one-method contract in `aether-clinical` with a required host binding, `aether-shared`, and an existing content add-on.
+
+**Companion.** `UAMS-Web/uams-statamic#1995`.
