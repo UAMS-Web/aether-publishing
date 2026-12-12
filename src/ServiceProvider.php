@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\Publishing;
 
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Foundation\Http\Kernel;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
 use Statamic\Events\EntrySaving;
@@ -102,6 +104,38 @@ class ServiceProvider extends AddonServiceProvider
         }
 
         $router->pushMiddlewareToGroup('statamic.web', MarkProtectedEntryUncacheable::class);
+
+        // Resolving the kernel here would itself overwrite the router, so only an already
+        // resolved one, as in an HTTP request, is changed
+        if ($this->app->resolved(HttpKernel::class)) {
+            $this->keepGateThroughKernelSync($router, $this->app->make(HttpKernel::class));
+        }
+    }
+
+    /**
+     * Copy the router's groups into the HTTP kernel when the kernel owns `statamic.web`.
+     *
+     * A host that appends to the group in `bootstrap/app.php` makes the kernel own it, and any
+     * later change to a kernel group copies the kernel's groups over the router's. Without this
+     * the next such change would drop the gate, and a private entry would be served.
+     */
+    private function keepGateThroughKernelSync(Router $router, HttpKernel $kernel): void
+    {
+        if (! $kernel instanceof Kernel || ! \array_key_exists('statamic.web', $kernel->getMiddlewareGroups())) {
+            return;
+        }
+
+        // Read the router before either setter runs, because each one overwrites it
+        $routerGroups = $router->getMiddlewareGroups();
+        $priority = $router->middlewarePriority;
+        $groups = [];
+
+        foreach ($kernel->getMiddlewareGroups() as $name => $middleware) {
+            $groups[$name] = $routerGroups[$name] ?? $middleware;
+        }
+
+        $kernel->setMiddlewareGroups($groups);
+        $kernel->setMiddlewarePriority($priority);
     }
 
     /**

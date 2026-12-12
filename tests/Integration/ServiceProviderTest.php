@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Foundation\Http\Kernel;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Event as Events;
@@ -171,4 +173,21 @@ it('puts the gate behind middleware a host placed ahead of Statamic', function (
 
     expect(frontendGroup())
         ->toBe(['host.redirects', ProtectEntry::class, StacheLock::class, Cache::class, MarkProtectedEntryUncacheable::class]);
+});
+
+it('keeps the gate when the HTTP kernel copies its groups onto the router again', function (): void {
+    // A host that appends to `statamic.web` in `bootstrap/app.php` makes the kernel own the group
+    $kernel = mustBe(Kernel::class, app(HttpKernel::class), 'the HTTP kernel');
+    $kernel->setMiddlewareGroups(['statamic.web' => ['host.redirects']] + $kernel->getMiddlewareGroups());
+
+    app(Router::class)->middlewareGroup('statamic.web', ['host.redirects', StacheLock::class, Cache::class]);
+
+    bootedPublishingProvider()->bootAddon();
+
+    // Another package changes a kernel group after the add-on booted
+    $kernel->appendMiddlewareToGroup('statamic.web', 'host.late');
+
+    expect(frontendGroup())->toBe([
+        'host.redirects', ProtectEntry::class, StacheLock::class, Cache::class, MarkProtectedEntryUncacheable::class, 'host.late',
+    ]);
 });

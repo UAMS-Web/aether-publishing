@@ -47,7 +47,7 @@ Publish the file to change it: `php artisan vendor:publish --tag=aether-publishi
 
 ## Access gate
 
-Since v0.2.0. The gate runs on every frontend request, ahead of Statamic's static cache.
+Since v0.2.0. The gate runs on every route that carries the `statamic.web` middleware, which includes Statamic's front-end pages, ahead of the static cache middleware.
 
 | Entry | What a visitor gets |
 | --- | --- |
