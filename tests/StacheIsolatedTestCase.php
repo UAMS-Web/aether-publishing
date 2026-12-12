@@ -81,6 +81,13 @@ abstract class StacheIsolatedTestCase extends TestCase
         Blink::flush();
 
         // Reconcile `published` on save, as the host's listener list does
+        // Drop the origin Blink cached for an entry before each save, so a localization saved by its
+        // origin's save reads the origin as saved. Without it the lookup returns the copy cached before
+        // the origin changed (UAMS-Web/aether-publishing#18). Registered first, so it runs before the listener.
+        Event::listen(EntrySaving::class, function (EntrySaving $event): void {
+            Blink::forget('origin-Entry-'.$event->entry->id());
+        });
+
         Event::listen(EntrySaving::class, SyncEntryPublishedStatus::class);
     }
 

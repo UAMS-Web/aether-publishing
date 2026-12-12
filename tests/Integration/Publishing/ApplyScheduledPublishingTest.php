@@ -432,7 +432,7 @@ it("publishes each localization that is not yet live when its origin's publish_a
 
     expect(reloadScheduledEntry($origin)->published())->toBeTrue()
         ->and(reloadScheduledEntry($localization)->published())->toBeTrue();
-})->skip('Fails under Testbench, where the origin read while saving a localization is stale; the same test is in the host site suite (UAMS-Web/aether-publishing#18).');
+});
 
 it('counts only the localizations a schedule moved', function (): void {
     /** @var list<array{message: string, context: array<string, mixed>}> $logged */
@@ -457,7 +457,7 @@ it('counts only the localizations a schedule moved', function (): void {
     expect($summary['context'] ?? null)->toMatchArray(['published' => 0, 'unpublished' => 3])
         ->and($localized->pluck('context.origin')->all())->toBe([$origin->id()])
         ->and($localized->pluck('context.site')->all())->toBe(['health']);
-})->skip('Fails under Testbench, where the origin read while saving a localization is stale; the same test is in the host site suite (UAMS-Web/aether-publishing#18).');
+})->skip('Fails under Testbench: the localization of a drafted origin is live when the job reaches it; the same test is in the host site suite (UAMS-Web/aether-publishing#18).');
 
 it('warns about a stored schedule whose blueprint has no field for it', function (): void {
     /** @var list<array{level: string, message: string, context: array<string, mixed>}> $logged */
