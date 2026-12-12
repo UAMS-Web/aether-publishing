@@ -20,11 +20,21 @@ Handles, field names and what the workflow does for each collection are unchange
 composer require uams-web/aether-publishing
 ```
 
-Statamic discovers the service provider through `extra.laravel.providers` in `composer.json`, so there is nothing to register by hand. The provider registers the listener on `EntrySaving` and schedules the job (every fifteen minutes by default, in the Control Panel's time zone), so the host registers neither. The schedule is configured under `scheduled_publishing.schedule` (`enabled` and `cron`). To change it, publish the configuration to the host's `config/` directory:
+Statamic discovers the service provider through `extra.laravel.providers` in `composer.json`, so there is nothing to register by hand. The provider registers the listener on `EntrySaving` and schedules the job (every fifteen minutes by default, read in `statamic.system.display_timezone`), so the host registers neither. The schedule is configured under `scheduled_publishing.schedule` (`enabled` and `cron`). To change it, publish the configuration to the host's `config/` directory:
 
 ```bash
 php artisan vendor:publish --tag=aether-publishing-config
 ```
+
+## Scheduling a collection
+
+The job schedules only the collections registered with `ScheduledPublishingCollections`. An add-on registers the collection it owns, and a host registers any other from a service provider's `register()` method:
+
+```php
+$this->app->make(\UAMSWeb\Aether\Publishing\ScheduledPublishingCollections::class)->register('pages');
+```
+
+The [wiki](https://github.com/UAMS-Web/aether-publishing/wiki) has the walkthrough and the reference.
 
 ## License
 

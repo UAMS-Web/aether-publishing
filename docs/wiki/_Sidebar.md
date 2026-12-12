@@ -7,7 +7,7 @@
 
 **Guides**
 
-- [Task guide](Task-guide.md)
+- [Schedule a collection](Schedule-a-collection.md)
 
 **Troubleshooting**
 

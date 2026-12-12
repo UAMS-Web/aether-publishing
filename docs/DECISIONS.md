@@ -65,3 +65,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Waiting for UAMS legal before declaring a license: the package cannot be listed without one.
 
 **Companion.** `UAMS-Web/uams-statamic#261`.
+
+## 2026-12-12: The first release is `v0.1.0`, cut before the entry gate moves in (#16)
+
+**Decision.** The first release is `v0.1.0`, a full release, with the publishing workflow only. The entry access gate (#23) merges after it. The package is on Packagist, submitted 2026-12-11. A Statamic Marketplace listing is not decided.
+
+**Why.** The site's switch to the add-on (`UAMS-Web/uams-statamic#2003`) keeps its own gate. A first release that already carried the gate would give the site two of them.
+
+**Rejected.** Merging the gate first and removing the site's gate in the same switch: it ties two moves into one site change.
+
+**Companion.** `UAMS-Web/aether-publishing#16`.
