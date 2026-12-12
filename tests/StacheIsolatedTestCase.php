@@ -86,8 +86,10 @@ abstract class StacheIsolatedTestCase extends TestCase
         // origin's save reads the origin as saved. Without it the lookup returns the copy cached before
         // the origin changed (UAMS-Web/aether-publishing#18). Registered first, so it runs before the listener.
         Event::listen(EntrySaving::class, function (EntrySaving $event): void {
-            if ($event->entry instanceof Entry) {
-                Blink::forget('origin-Entry-'.$event->entry->id());
+            $id = $event->entry instanceof Entry ? $event->entry->id() : null;
+
+            if (\is_string($id)) {
+                Blink::forget('origin-Entry-'.$id);
             }
         });
 
