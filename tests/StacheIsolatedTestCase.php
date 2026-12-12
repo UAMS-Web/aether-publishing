@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\Publishing\Tests;
 
-use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\File;
-use Statamic\Entries\Entry;
-use Statamic\Events\EntrySaving;
 use Statamic\Facades\Blink;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Path;
@@ -35,30 +32,6 @@ abstract class StacheIsolatedTestCase extends TestCase
     protected string $fakeBlueprintDirectory;
 
     private string $originalBlueprintDirectory;
-
-    /**
-     * Register the listener that drops the cached origin of an entry before each save.
-     *
-     * Without it, a localization saved by its origin's save reads the origin as it was cached
-     * before the origin changed (UAMS-Web/aether-publishing#18). It is registered while the
-     * application is configured, before the service provider registers the publishing listener,
-     * so it runs first.
-     *
-     * @param  Application  $app  The application being configured.
-     */
-    #[\Override]
-    protected function defineEnvironment($app): void
-    {
-        parent::defineEnvironment($app);
-
-        $app['events']->listen(EntrySaving::class, function (EntrySaving $event): void {
-            $id = $event->entry instanceof Entry ? $event->entry->id() : null;
-
-            if (\is_string($id)) {
-                Blink::forget('origin-Entry-'.$id);
-            }
-        });
-    }
 
     /**
      * Point the Stache and the blueprints at throwaway directories.

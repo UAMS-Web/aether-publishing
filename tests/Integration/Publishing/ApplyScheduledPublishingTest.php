@@ -8,12 +8,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Statamic\Events\EntrySaving;
-use Statamic\Facades\Blink;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
 use UAMSWeb\Aether\Publishing\ScheduledPublishingCollections;
+use UAMSWeb\Aether\Publishing\Tests\Support\PublishingEntrySubclass;
 
 /**
  * The scheduled job that publishes and unpublishes entries on their `publish_at` and
@@ -407,9 +407,6 @@ function scheduledLocalization(Statamic\Entries\Entry $origin, bool $published):
     $localization->published($published);
     $localization->saveQuietly();
 
-    // Drop the origin the localization cached while saving, so the job's save is the one it reads
-    Blink::flush();
-
     return $localization;
 }
 
@@ -457,7 +454,33 @@ it('counts only the localizations a schedule moved', function (): void {
     expect($summary['context'] ?? null)->toMatchArray(['published' => 0, 'unpublished' => 3])
         ->and($localized->pluck('context.origin')->all())->toBe([$origin->id()])
         ->and($localized->pluck('context.site')->all())->toBe(['health']);
-})->skip('Fails under Testbench: the localization of a drafted origin is live when the job reaches it; the same test is in the host site suite (UAMS-Web/aether-publishing#18).');
+});
+
+// A collection's own entry class has its own origin cache key, as `people` does in the site
+it('never saves a drafted localization as published, whatever its entry class', /** @param class-string<Statamic\Entries\Entry> $class */ function (string $class): void {
+    app()->bind(Statamic\Contracts\Entries\Entry::class, fn (): object => new $class);
+
+    $origin = scheduledPage('localized-held', 'published', ['unpublish_at' => '2026-06-15 16:00']);
+    $localization = scheduledLocalization($origin, false);
+
+    expect($localization::class)->toBe($class);
+
+    // Registered after the publishing listener, so it sees what each save is about to write
+    $written = [];
+    Event::listen(EntrySaving::class, function (EntrySaving $event) use (&$written, $localization): void {
+        if ($event->entry instanceof Statamic\Entries\Entry && $event->entry->id() === $localization->id()) {
+            $written[] = $event->entry->published();
+        }
+    });
+
+    (new ApplyScheduledPublishing)->handle();
+
+    expect($written)->not->toBeEmpty()->each->toBeFalse()
+        ->and(reloadScheduledEntry($localization)->published())->toBeFalse();
+})->with([
+    'the stock class' => [Statamic\Entries\Entry::class],
+    'a subclass' => [PublishingEntrySubclass::class],
+]);
 
 it('warns about a stored schedule whose blueprint has no field for it', function (): void {
     /** @var list<array{level: string, message: string, context: array<string, mixed>}> $logged */
