@@ -20,7 +20,7 @@ Handles, field names and what the workflow does for each collection are unchange
 composer require uams-web/aether-publishing
 ```
 
-Statamic discovers the service provider through `extra.laravel.providers` in `composer.json`, so there is nothing to register by hand. To change the add-on's settings, publish its configuration to the host's `config/` directory:
+Statamic discovers the service provider through `extra.laravel.providers` in `composer.json`, so there is nothing to register by hand. The provider registers the listener on `EntrySaving` and schedules the job (every fifteen minutes by default, in the Control Panel's time zone), so the host registers neither. The schedule is configured under `scheduled_publishing.schedule` (`enabled` and `cron`). To change it, publish the configuration to the host's `config/` directory:
 
 ```bash
 php artisan vendor:publish --tag=aether-publishing-config

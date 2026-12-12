@@ -23,10 +23,10 @@
         },
         {
             // Names that cannot be reworded (american-english-prose, first category) in the moved
-            // publishing tests and their base class: `Stache` is Statamic's content store, `health_nicu`
+            // publishing tests, the host tests and their base class: `Stache` is Statamic's content store, `health_nicu`
             // and `uamsweb_common_status` are the host's site and fieldset handles, and `unpub` and
             // `unaugmented` are the moved tests' own fixture slugs and wording.
-            "filename": ["**/tests/Integration/Publishing/**", "**/tests/StacheIsolatedTestCase.php", "**/src/Listeners/**", "**/src/Jobs/**"],
+            "filename": ["**/tests/Integration/Publishing/**", "**/tests/Feature/**", "**/tests/StacheIsolatedTestCase.php", "**/src/Listeners/**", "**/src/Jobs/**"],
             "words": ["Stache", "stache", "NICU", "nicu", "uamsweb", "unaugmented", "unpub"]
         }
     ],
