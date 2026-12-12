@@ -79,6 +79,32 @@ php artisan test vendor/uams-web/aether-publishing/tests/Feature/HostRegistersAd
 
 `HostRegistersAddonTest` asserts that the host lists the add-on and registers its service provider. Add a host-bound test for each behavior only a host exercises, and run the whole directory with `php artisan test vendor/uams-web/aether-publishing/tests/Feature/`. The `host-only-behavior-needs-a-host-run` rule says when a run is required, and the `host-app-tests` skill covers claiming a slot and reading results.
 
+## The host on the maintainers' Windows machine
+
+The persistent host is `aether-publishing-host` in Herd's directory (`C:/Users/<user>/Herd/aether-publishing-host`), built with the commands under *Rebuilding the host* and nothing else: a stock `statamic/statamic` project, the add-on installed from a path repository at `@dev`, SQLite, no other change. `vendor/uams-web/aether-publishing` is a symlink to the add-on checkout.
+
+**The slot is the checkout that symlink points at.** A run is against whatever branch is checked out there, so point the link at the tree holding the branch (the primary checkout, or a worktree slot per the `worktrees` rule) before the run, and read it back:
+
+```bash
+cd "<host-root>"
+readlink vendor/uams-web/aether-publishing
+git -C "$(readlink vendor/uams-web/aether-publishing)" rev-parse --abbrev-ref HEAD
+```
+
+Nothing is copied into `vendor/`, so the `rsync` and `composer reinstall` steps of the `host-app-tests` skill do not apply while the link is intact. If Composer had copied the package instead (the link is absent), follow that skill's whole-tree sync and end with `composer reinstall uams-web/aether-publishing`.
+
+Run one file, from the host root, bounded per the `long-running-commands` rule:
+
+```bash
+timeout 900 php artisan test vendor/uams-web/aether-publishing/tests/Feature/<File>.php --compact
+```
+
+One run at a time on the machine, at most 4 workers, and never two files against one host at once: they share its content state.
+
+**Measured on Windows 11, PHP 8.4.27, Laravel 13.46.0, `statamic/cms` v6.44.3, Composer 2.11.2** (the gate's Testbench resolves `statamic/cms` separately, and was last read at v6.43.2): `HostRegistersAddonTest` ran 2 passed (2 assertions) in 1.20 s against this checkout. macOS is not yet measured.
+
+**Who runs it.** A session with a host slot on that machine runs the file and posts the head SHA, the command and the result on the pull request's test plan. A red result is attributed by revert-and-compare against the add-on's `origin/main` (point the link at a checkout of `origin/main`, run the same file with `--filter`), as the `host-app-tests` skill describes; a failure that reproduces on `origin/main` is not the branch's.
+
 ## Patch leakage
 
 The add-on's dev patches for `pestphp/pest-plugin-mutate` must not touch the host, so they are declared in a root-only `patches.json`, never in `extra.patches`. Composer copies a package's `extra` block into the host's `composer.lock`, and `cweagans/composer-patches` reads `extra.patches` back out of it for every package the host requires, so a host running that plugin alongside `pest-plugin-mutate` would try to apply them. The plugin has no such path for a dependency's `patches.json`, and the file is left out of the dist archive.
