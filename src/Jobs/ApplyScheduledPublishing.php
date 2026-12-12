@@ -197,19 +197,12 @@ final class ApplyScheduledPublishing implements ShouldQueue
             $localizationAction = $this->unpublishLocalization($localization);
 
             if ($localizationAction === null) {
-                // Survives under Testbench, where a drafted localization is re-saved as published, so no
-                // test reaches this skip. The host test of UAMS-Web/aether-publishing#21 pins it: a
-                // drafted localization must not be counted or logged.
-                // @pest-mutate-ignore: ContinueToBreak
+                // A localization that was not live is neither saved, counted nor logged
                 continue;
             }
 
             $localization->save();
             $actions[] = $localizationAction;
-            // Survives for the same reason: the Testbench run reaches only a live localization's log
-            // line through the origin's own save. The host test of UAMS-Web/aether-publishing#21 asserts
-            // the logged origin and site of each localization the schedule moved.
-            // @pest-mutate-ignore: RemoveMethodCall
             $this->logTransition($localization, $localizationAction, $publishAt, $unpublishAt, $entry);
         }
 
@@ -236,9 +229,6 @@ final class ApplyScheduledPublishing implements ShouldQueue
             'id' => $entry->id(),
             'collection' => $entry->collectionHandle(),
             'site' => $entry->locale(),
-            // The origin id is read only for a localization's log line, which the host test of
-            // UAMS-Web/aether-publishing#21 asserts (`context.origin`); no Testbench test does.
-            // @pest-mutate-ignore: RemoveArrayItem
             'origin' => $origin?->id(),
             'title' => $entry->value('title'),
             'action' => $action,
@@ -255,9 +245,6 @@ final class ApplyScheduledPublishing implements ShouldQueue
     private function unpublishLocalization(Entry $localization): ?string
     {
         if (! $localization->published()) {
-            // A drafted localization is the case Testbench cannot reproduce; the host test of
-            // UAMS-Web/aether-publishing#21 pins that it is left drafted and not counted.
-            // @pest-mutate-ignore: RemoveEarlyReturn
             return null;
         }
 

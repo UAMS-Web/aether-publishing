@@ -10,6 +10,7 @@ use Statamic\Data\HasDirtyState;
 use Statamic\Entries\Collection;
 use Statamic\Entries\Entry;
 use Statamic\Events\EntrySaving;
+use Statamic\Facades\Blink;
 use Statamic\Facades\User as UserFacade;
 use Statamic\Fields\Blueprint;
 use Statamic\Fields\Field;
@@ -138,6 +139,17 @@ class SyncEntryPublishedStatus
      */
     private function resolve(Entry $entry): ?array
     {
+        // A localization reads the status through its origin, which Statamic caches under the
+        // localization's own id and does not drop when the origin is saved. Without this, the
+        // origin's save re-saves each localization against the origin as it was before
+        // (UAMS-Web/aether-publishing#26). The key carries the entry's class, so a collection's
+        // own entry class has its own.
+        $id = $entry->id();
+
+        if (is_scalar($id)) {
+            Blink::forget(sprintf('origin-%s-%s', class_basename($entry), $id));
+        }
+
         // `value()` (not `get()`) so a secondary-site localization resolves the
         // origin's value — `status_and_visibility` is `localizable: false`, so a
         // localization has no own copy and `get()` would return null.
@@ -251,9 +263,6 @@ class SyncEntryPublishedStatus
         }
 
         if ($entry->getOriginal('published') !== true) {
-            // Reached by a drafted localization re-saved with its origin, which Testbench reads as
-            // published; the host test of UAMS-Web/aether-publishing#21 pins it stays drafted.
-            // @pest-mutate-ignore: RemoveEarlyReturn
             return false;
         }
 
