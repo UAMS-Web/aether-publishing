@@ -44,30 +44,20 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
-     * The listener that keeps `published` in step with `status_and_visibility`.
+     * Register the publishing listener and merge the configuration before Statamic boots the add-on.
      *
-     * Registered here, and only here: {@see autoloadFilesFromFolder()} switches Statamic's discovery
-     * of `src/Listeners` off, so the registration is explicit and happens once.
-     *
-     * @var array<class-string, list<class-string>>
-     */
-    protected $listen = [
-        EntrySaving::class => [SyncEntryPublishedStatus::class],
-    ];
-
-    /**
-     * Whether Statamic merges `config/<handle>.php`; off, because the configuration keeps the
-     * `scheduled_publishing` name it has in the site and is merged in `register()`.
-     *
-     * @var bool
-     */
-    protected $config = false;
-
-    /**
-     * Merge the configuration before Statamic boots the add-on, so the schedule reads it.
+     * The listener that keeps `published` in step with `status_and_visibility` is named in `$listen`
+     * here, and only here: {@see autoloadFilesFromFolder()} switches Statamic's discovery of
+     * `src/Listeners` off, so the registration is explicit and happens once. The configuration keeps the
+     * `scheduled_publishing` name it has in the site, so Statamic's own merge of `config/<handle>.php`
+     * is not used, and the merge happens here because the schedule reads it before `bootAddon()` runs.
      */
     public function register(): void
     {
+        $this->listen = [
+            EntrySaving::class => [SyncEntryPublishedStatus::class],
+        ];
+
         $this->mergeConfigFrom(__DIR__.'/../config/scheduled_publishing.php', 'scheduled_publishing');
     }
 

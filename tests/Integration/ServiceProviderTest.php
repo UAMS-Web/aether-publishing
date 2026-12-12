@@ -86,7 +86,8 @@ it('schedules the job on the cron the config names', function (): void {
 });
 
 it('leaves the discovery of listeners off and the discovery of other folders on', function (): void {
-    // Ask a fresh provider what it would discover in two folders
+    // Forget what the booted provider discovered, then ask a fresh provider about two folders
+    app()->instance('statamic.autoloaded-addon-classes', collect());
     $provider = new ServiceProvider(app());
     $discover = fn (string $folder): array => (fn (): array => $this->autoloadFilesFromFolder($folder))->call($provider);
 
