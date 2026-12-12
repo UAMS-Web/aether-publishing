@@ -203,14 +203,16 @@ final class ApplyScheduledPublishing implements ShouldQueue
         $localizations = $entry->descendants();
 
         foreach ($localizations as $localization) {
+            // The origin's save has taken most down already. One that stores a status of its
+            // own is still live, or has just been published by that save, and is taken down here
+            $isLive = $localization->published() === true;
+
             // A localization that was not live is neither saved, counted nor logged
-            if (! \in_array($localization->id(), $wereLive, true)) {
+            if (! $isLive && ! \in_array($localization->id(), $wereLive, true)) {
                 continue;
             }
 
-            // The origin's save has taken most down already; one that stores a status of
-            // its own is still live, and is taken down here
-            if ($localization->published()) {
+            if ($isLive) {
                 $localization->published(false);
                 $localization->save();
             }

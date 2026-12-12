@@ -72,6 +72,12 @@ class SyncEntryPublishedStatus
     private const string DEFAULT_STATUS = 'draft';
 
     /**
+     * Blink key recording that an origin's save began with no stored status on an entry
+     * that was not published, so the status it now holds may be only the field's default.
+     */
+    private const string LEGACY_ORIGIN_KEY = 'aether-publishing.legacy-origin.%s';
+
+    /**
      * Sync `published` from `status_and_visibility` before the entry persists.
      */
     public function handle(EntrySaving $event): void
@@ -83,6 +89,9 @@ class SyncEntryPublishedStatus
         // may publish now may schedule one; otherwise the job would publish on their
         // behalf and skip review (UAMS-Web/uams-statamic-archive#2552).
         $this->revertScheduleFromNonPublisher($entry);
+
+        // Recorded before the origin is stored, for the localizations its save re-saves
+        $this->noteLegacyOrigin($entry);
 
         // Decide the status and the published state this save resolves to
         $resolution = $this->resolve($entry);
@@ -258,6 +267,8 @@ class SyncEntryPublishedStatus
      *
      * A localization stores no status because it reads its origin's, so one whose
      * origin stores a status is not legacy: it follows that status, `draft` included.
+     * The exception is an origin that is itself legacy and unpublished, whose stored
+     * `draft` is only the default this save filled in.
      */
     private function isDefaultInjectedOntoLegacyPublished(Entry $entry, string $status, bool $publishedDirty): bool
     {
@@ -271,13 +282,48 @@ class SyncEntryPublishedStatus
 
         $origin = $entry->origin();
 
-        if ($origin instanceof Entry && \is_string($origin->value('status_and_visibility'))) {
+        if ($origin instanceof Entry
+            && \is_string($origin->value('status_and_visibility'))
+            && ! $this->hasLegacyOrigin($entry)) {
             return false;
         }
 
         $originalStatus = $entry->getOriginal('status_and_visibility');
 
         return ! \is_string($originalStatus) || $originalStatus === '';
+    }
+
+    /**
+     * Record whether an origin had no stored status and was not published as its save began.
+     */
+    private function noteLegacyOrigin(Entry $entry): void
+    {
+        $id = $entry->id();
+
+        if ($entry->hasOrigin() || ! is_scalar($id)) {
+            return;
+        }
+
+        $key = sprintf(self::LEGACY_ORIGIN_KEY, $id);
+        $stored = $entry->getOriginal('status_and_visibility');
+
+        // Forgotten otherwise, so a later save of the same origin in this request starts clean
+        Blink::forget($key);
+
+        if ($entry->getOriginal('published') !== true && (! \is_string($stored) || $stored === '')) {
+            Blink::put($key, true);
+        }
+    }
+
+    /**
+     * Whether the save that is re-saving this localization began on a legacy, unpublished origin.
+     */
+    private function hasLegacyOrigin(Entry $localization): bool
+    {
+        $root = $localization->root();
+        $id = $root instanceof Entry ? $root->id() : null;
+
+        return is_scalar($id) && Blink::has(sprintf(self::LEGACY_ORIGIN_KEY, $id));
     }
 
     /**

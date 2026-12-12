@@ -817,3 +817,35 @@ it('takes down a localization that stores a live status of its own when its orig
 
     expect(reloadScheduledEntry($localization)->published())->toBeFalse();
 });
+
+it('keeps a legacy localization live when its unpublished legacy origin is edited', function (): void {
+    // Neither entry stores a status, and only the localization is published
+    $origin = scheduledPage('legacy-origin', 'draft');
+    $origin->remove('status_and_visibility');
+    $origin->saveQuietly();
+    $localization = scheduledLocalization($origin, true);
+
+    // An unrelated edit, with the field's default filled in as the Control Panel does
+    $edited = reloadScheduledEntry($origin);
+    $edited->set('title', 'Fixed typo');
+    $edited->set('status_and_visibility', 'draft');
+    $edited->save();
+
+    expect(reloadScheduledEntry($localization)->published())->toBeTrue();
+
+    // And it stays live when it is saved by itself afterwards
+    reloadScheduledEntry($localization)->save();
+
+    expect(reloadScheduledEntry($localization)->published())->toBeTrue();
+});
+
+it('takes down a localization the unpublishing save of its origin would publish', function (): void {
+    $origin = scheduledPage('publishes-on-cascade', 'published', ['unpublish_at' => '2026-06-15 16:00']);
+    $localization = scheduledLocalization($origin, false);
+    $localization->set('status_and_visibility', 'published');
+    $localization->saveQuietly();
+
+    (new ApplyScheduledPublishing)->handle();
+
+    expect(reloadScheduledEntry($localization)->published())->toBeFalse();
+});
