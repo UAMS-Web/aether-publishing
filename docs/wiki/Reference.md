@@ -20,7 +20,7 @@ An entry with no `status_and_visibility` value keeps its own published state.
 
 - A change to the Published switch alone wins, and the status is brought in line with it.
 - A published entry that never stored a status stays published when the field's `draft` default is filled in.
-- The same rule applies to a localization, which stores no status of its own; see [Troubleshooting](Troubleshooting.md#a-localization-does-not-follow-its-origin).
+- A localization follows its origin's status, `draft` included; see [Troubleshooting](Troubleshooting.md#a-localization-does-not-follow-its-origin) for one that does not.
 - A user without permission to publish the collection who chooses a live status gets `pending`.
 
 A save with no signed-in user (the command line or an import) is never downgraded.

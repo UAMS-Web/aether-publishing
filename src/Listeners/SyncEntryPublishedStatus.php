@@ -255,6 +255,9 @@ class SyncEntryPublishedStatus
      * Whether this save is the CP injecting the `draft` default onto a legacy
      * entry that has no stored status but is already published — the case that
      * must not silently unpublish live content.
+     *
+     * A localization stores no status because it reads its origin's, so one whose
+     * origin stores a status is not legacy: it follows that status, `draft` included.
      */
     private function isDefaultInjectedOntoLegacyPublished(Entry $entry, string $status, bool $publishedDirty): bool
     {
@@ -263,6 +266,12 @@ class SyncEntryPublishedStatus
         }
 
         if ($entry->getOriginal('published') !== true) {
+            return false;
+        }
+
+        $origin = $entry->origin();
+
+        if ($origin instanceof Entry && \is_string($origin->value('status_and_visibility'))) {
             return false;
         }
 

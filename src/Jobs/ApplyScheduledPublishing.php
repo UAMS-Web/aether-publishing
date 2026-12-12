@@ -35,12 +35,11 @@ use UAMSWeb\Aether\Publishing\ScheduledPublishingCollections;
  * republished on the next run.
  *
  * The schedule fields are `localizable: false`, so only an origin carries them, and a
- * localization follows its origin (UAMS-Web/uams-statamic-archive#2621). A due publish reaches the localizations
- * without help here: saving the origin re-saves its direct descendants, and
- * {@see SyncEntryPublishedStatus} maps the shared `status_and_visibility` onto each one's
- * `published` flag. A due unpublish does not, because that listener keeps a live entry
- * live when it reads a `draft` it takes for a Control Panel default, so this job takes
- * each live localization down itself, writing only its `published` flag.
+ * localization follows its origin (UAMS-Web/uams-statamic-archive#2621). Saving the origin re-saves its
+ * direct descendants, and {@see SyncEntryPublishedStatus} maps the shared `status_and_visibility`
+ * onto each one's `published` flag, for a publish and an unpublish alike. After an unpublish this
+ * job also takes down a localization that stores a live status of its own, writing only its
+ * `published` flag.
  *
  * Every transition is logged. The status is written through `status_and_visibility`,
  * which {@see SyncEntryPublishedStatus} maps to `published` on save,
@@ -175,6 +174,16 @@ final class ApplyScheduledPublishing implements ShouldQueue
 
         $action = $shouldPublish ? $this->publish($entry) : $this->unpublish($entry);
 
+        // Read before the save, which carries the origin's draft status to its localizations
+        /** @var Collection<int, Entry> $descendants */
+        $descendants = $entry->descendants();
+
+        $wereLive = $shouldPublish ? [] : $descendants
+            ->filter(fn (Entry $localization): bool => $localization->published() === true)
+            ->map(fn (Entry $localization): mixed => $localization->id())
+            ->values()
+            ->all();
+
         // A full save, so caches, the search index and the status listener hear about it
         $entry->save();
 
@@ -194,16 +203,20 @@ final class ApplyScheduledPublishing implements ShouldQueue
         $localizations = $entry->descendants();
 
         foreach ($localizations as $localization) {
-            $localizationAction = $this->unpublishLocalization($localization);
-
-            if ($localizationAction === null) {
-                // A localization that was not live is neither saved, counted nor logged
+            // A localization that was not live is neither saved, counted nor logged
+            if (! \in_array($localization->id(), $wereLive, true)) {
                 continue;
             }
 
-            $localization->save();
-            $actions[] = $localizationAction;
-            $this->logTransition($localization, $localizationAction, $publishAt, $unpublishAt, $entry);
+            // The origin's save has taken most down already; one that stores a status of
+            // its own is still live, and is taken down here
+            if ($localization->published()) {
+                $localization->published(false);
+                $localization->save();
+            }
+
+            $actions[] = 'unpublished';
+            $this->logTransition($localization, 'unpublished', $publishAt, $unpublishAt, $entry);
         }
 
         return $actions;
@@ -235,22 +248,6 @@ final class ApplyScheduledPublishing implements ShouldQueue
             'publish_at' => $publishAt?->toIso8601String(),
             'unpublish_at' => $unpublishAt?->toIso8601String(),
         ], fn (mixed $value): bool => $value !== null));
-    }
-
-    /**
-     * Take a live localization down, following its origin's scheduled unpublish.
-     *
-     * @return 'unpublished'|null The transition, or null when it was not live.
-     */
-    private function unpublishLocalization(Entry $localization): ?string
-    {
-        if (! $localization->published()) {
-            return null;
-        }
-
-        $localization->published(false);
-
-        return 'unpublished';
     }
 
     /**

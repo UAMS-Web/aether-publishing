@@ -769,3 +769,51 @@ it('schedules exactly the registered collections, once each', function (): void 
 
     expect(ApplyScheduledPublishing::collections())->toBe(['pages']);
 });
+
+it('publishes a localization again when its origin is published after a scheduled unpublish', function (): void {
+    $origin = scheduledPage('down-then-up', 'published', ['unpublish_at' => '2026-06-15 16:00']);
+    $localization = scheduledLocalization($origin, true);
+
+    (new ApplyScheduledPublishing)->handle();
+
+    $down = reloadScheduledEntry($localization);
+
+    expect($down->published())->toBeFalse()
+        ->and($down->get('status_and_visibility'))->toBeNull();
+
+    $due = reloadScheduledEntry($origin);
+    $due->set('publish_at', '2026-06-15 16:00');
+    $due->save();
+
+    (new ApplyScheduledPublishing)->handle();
+
+    $up = reloadScheduledEntry($localization);
+
+    expect($up->published())->toBeTrue()
+        ->and($up->get('status_and_visibility'))->toBeNull();
+});
+
+it('takes down the localizations of a published origin set to draft by hand', function (): void {
+    $origin = scheduledPage('drafted-by-hand', 'published');
+    $localization = scheduledLocalization($origin, true);
+
+    $edited = reloadScheduledEntry($origin);
+    $edited->set('status_and_visibility', 'draft');
+    $edited->save();
+
+    $down = reloadScheduledEntry($localization);
+
+    expect($down->published())->toBeFalse()
+        ->and($down->get('status_and_visibility'))->toBeNull();
+});
+
+it('takes down a localization that stores a live status of its own when its origin is unpublished', function (): void {
+    $origin = scheduledPage('own-status', 'published', ['unpublish_at' => '2026-06-15 16:00']);
+    $localization = scheduledLocalization($origin, true);
+    $localization->set('status_and_visibility', 'published');
+    $localization->saveQuietly();
+
+    (new ApplyScheduledPublishing)->handle();
+
+    expect(reloadScheduledEntry($localization)->published())->toBeFalse();
+});
