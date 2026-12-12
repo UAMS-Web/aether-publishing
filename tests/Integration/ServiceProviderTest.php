@@ -4,20 +4,44 @@ declare(strict_types=1);
 
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Event as Events;
 use Statamic\Events\EntrySaving;
 use Statamic\Facades\Addon;
+use Statamic\Http\Middleware\StacheLock;
 use Statamic\Statamic;
+use Statamic\StaticCaching\Middleware\Cache;
+use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
+use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
 use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
 use UAMSWeb\Aether\Publishing\Listeners\SyncEntryPublishedStatus;
 use UAMSWeb\Aether\Publishing\ServiceProvider;
+use UAMSWeb\Aether\Publishing\Tags\CanViewPrivateEntry;
 
 /**
  * The add-on boots inside a minimal Statamic.
  *
  * @command  vendor/bin/pest tests/Integration/ServiceProviderTest.php
  */
+
+/**
+ * The `statamic.web` group as the router holds it.
+ *
+ * @return list<mixed>
+ */
+function frontendGroup(): array
+{
+    return array_values(Arr::wrap(app(Router::class)->getMiddlewareGroups()['statamic.web'] ?? []));
+}
+
+/**
+ * The add-on's booted provider.
+ */
+function bootedPublishingProvider(): ServiceProvider
+{
+    return mustBe(ServiceProvider::class, app()->getProvider(ServiceProvider::class), 'the add-on provider');
+}
 it('is discovered by Statamic as an add-on', function (): void {
     // Expect the add-on among those Statamic booted
     expect(Addon::all()->map->package()->all())->toContain('uams-web/aether-publishing');
@@ -94,4 +118,57 @@ it('leaves the discovery of listeners off and the discovery of other folders on'
     // Expect no listener, and the job class the `Jobs` folder holds
     expect($discover('Listeners'))->toBe([])
         ->and($discover('Jobs'))->toBe([ApplyScheduledPublishing::class]);
+});
+
+it("puts the access gate ahead of Statamic's frontend middleware and the marker after its cache", function (): void {
+    // Read the frontend group as the router holds it
+    $group = frontendGroup();
+    $gate = array_search(ProtectEntry::class, $group, true);
+    $first = array_search(StacheLock::class, $group, true);
+    $cache = array_search(Cache::class, $group, true);
+    $marker = array_search(MarkProtectedEntryUncacheable::class, $group, true);
+
+    // Expect each once, in the order the static cache depends on
+    expect($gate)->toBeInt()
+        ->and($first)->toBeInt()
+        ->and($cache)->toBeInt()
+        ->and($marker)->toBeInt()
+        ->and($gate < $first)->toBeTrue()
+        ->and($marker > $cache)->toBeTrue()
+        ->and(array_keys($group, ProtectEntry::class, true))->toHaveCount(1);
+});
+
+it('leaves one gate where it is when the add-on boots again', function (): void {
+    $before = array_search(ProtectEntry::class, frontendGroup(), true);
+
+    bootedPublishingProvider()->bootAddon();
+
+    $group = frontendGroup();
+
+    expect(array_search(ProtectEntry::class, $group, true))->toBe($before)
+        ->and(array_keys($group, ProtectEntry::class, true))->toHaveCount(1);
+});
+
+it("puts the gate at the front of a group that holds none of Statamic's middleware", function (): void {
+    $router = app(Router::class);
+    $router->middlewareGroup('statamic.web', [Cache::class]);
+
+    bootedPublishingProvider()->bootAddon();
+
+    expect(frontendGroup())
+        ->toBe([ProtectEntry::class, Cache::class, MarkProtectedEntryUncacheable::class]);
+});
+
+it('registers the tag the navigation templates read', function (): void {
+    expect(app('statamic.tags')->get('can_view_private_entry'))->toBe(CanViewPrivateEntry::class);
+});
+
+it('puts the gate behind middleware a host placed ahead of Statamic', function (): void {
+    $router = app(Router::class);
+    $router->middlewareGroup('statamic.web', ['host.redirects', StacheLock::class, Cache::class]);
+
+    bootedPublishingProvider()->bootAddon();
+
+    expect(frontendGroup())
+        ->toBe(['host.redirects', ProtectEntry::class, StacheLock::class, Cache::class, MarkProtectedEntryUncacheable::class]);
 });

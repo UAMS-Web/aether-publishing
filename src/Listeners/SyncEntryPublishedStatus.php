@@ -45,7 +45,7 @@ use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
  *      and user-less saves (CLI / the WordPress importer) are never downgraded.
  *   4. **Map the (possibly adjusted) status to `published`**: `published` /
  *      `private` / `scheduled` → live (`private` is then role-gated by
- *      `ProtectEntry` in the host); `draft` / `pending` → not live.
+ *      {@see ProtectEntry}); `draft` / `pending` → not live.
  *   5. **Reconcile the scheduled go-live date (UAMS-Web/uams-statamic-archive#1162).** A `scheduled` entry is
  *      withheld until its date by the collection's `date_behavior: future:
  *      private`, but Statamic's date-gating keys off the collection `date` field

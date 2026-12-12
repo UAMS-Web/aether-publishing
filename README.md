@@ -1,13 +1,16 @@
 # Aether Publishing
 
-A Statamic add-on that holds the save-time publishing workflow, as its own package so any add-on whose entries depend on it can reach it without the UAMS site. It is moved out of the UAMS site (`UAMS-Web/uams-statamic#1995`).
+A Statamic add-on that holds the publishing workflow and the entry access gate, as its own package so any add-on whose entries depend on it can reach it without the UAMS site. It is moved out of the UAMS site (`UAMS-Web/uams-statamic#1995`).
 
 ## What it provides
 
 - `SyncEntryPublishedStatus`, which keeps an entry's `published` state in step with the site's `status_and_visibility` field when it saves, and can say whether an entry will be published before that listener has run.
 - `ApplyScheduledPublishing`, the job that publishes and unpublishes entries on their scheduled dates, and its `scheduled_publishing` configuration.
 
-Handles, field names and what the workflow does for each collection are unchanged from the site. The front-end password and private-entry gate (`ProtectEntry`) stays in the site for now; it is decided separately.
+- The entry access gate: a `private` entry answers 404 to anyone who may not publish its collection, and a `password_protected` one asks for its password. Neither is stored by Statamic's static cache.
+- The `{{ can_view_private_entry }}` tag, for navigation that hides what a visitor cannot open.
+
+Handles, field names and what the workflow and the gate do are unchanged from the site.
 
 ## Requirements
 

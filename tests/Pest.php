@@ -16,4 +16,7 @@ use UAMSWeb\Aether\Publishing\Tests\StacheIsolatedTestCase;
 // Shared throwableFrom() helper, which asserts an operation completed cleanly in one invocation
 require_once __DIR__.'/Support/Throwables.php';
 
+// mustBe() and mustBeString(), which fail by name when a value is not what a test needs
+require_once __DIR__.'/Support/TypeNarrowing.php';
+
 pest()->extend(StacheIsolatedTestCase::class)->in('Integration');
