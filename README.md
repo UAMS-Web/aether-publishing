@@ -26,6 +26,16 @@ Statamic discovers the service provider through `extra.laravel.providers` in `co
 php artisan vendor:publish --tag=aether-publishing-config
 ```
 
+## Scheduling a collection
+
+The job schedules only the collections registered with `ScheduledPublishingCollections`. An add-on registers the collection it owns, and a host registers any other from a service provider's `register()` method:
+
+```php
+$this->app->make(\UAMSWeb\Aether\Publishing\ScheduledPublishingCollections::class)->register('pages');
+```
+
+The [wiki](https://github.com/UAMS-Web/aether-publishing/wiki) has the walkthrough and the reference.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
