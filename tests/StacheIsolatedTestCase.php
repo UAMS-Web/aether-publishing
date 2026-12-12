@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\Publishing\Tests;
 
-use Illuminate\Support\Facades\Event;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\File;
 use Statamic\Entries\Entry;
 use Statamic\Events\EntrySaving;
@@ -14,16 +14,13 @@ use Statamic\Facades\Path;
 use Statamic\Facades\Site;
 use Statamic\Facades\Stache;
 use Statamic\Support\Str;
-use UAMSWeb\Aether\Publishing\Listeners\SyncEntryPublishedStatus;
 
 /**
  * Base class for tests that save real entries.
  *
  * Entries persist to a throwaway Stache and blueprints to a throwaway directory per worker, so a
  * test never writes content or blueprints anywhere a later test or a host would read them. The
- * `EntrySaving` listener is registered here, because the service provider does not register it
- * yet (UAMS-Web/aether-publishing#15); that ticket moves the registration into the provider and
- * removes it from here.
+ * service provider registers the `EntrySaving` listener, so a save here runs it.
  */
 abstract class StacheIsolatedTestCase extends TestCase
 {
@@ -40,7 +37,31 @@ abstract class StacheIsolatedTestCase extends TestCase
     private string $originalBlueprintDirectory;
 
     /**
-     * Point the Stache and the blueprints at throwaway directories and register the listener.
+     * Register the listener that drops the cached origin of an entry before each save.
+     *
+     * Without it, a localization saved by its origin's save reads the origin as it was cached
+     * before the origin changed (UAMS-Web/aether-publishing#18). It is registered while the
+     * application is configured, before the service provider registers the publishing listener,
+     * so it runs first.
+     *
+     * @param  Application  $app  The application being configured.
+     */
+    #[\Override]
+    protected function defineEnvironment($app): void
+    {
+        parent::defineEnvironment($app);
+
+        $app['events']->listen(EntrySaving::class, function (EntrySaving $event): void {
+            $id = $event->entry instanceof Entry ? $event->entry->id() : null;
+
+            if (\is_string($id)) {
+                Blink::forget('origin-Entry-'.$id);
+            }
+        });
+    }
+
+    /**
+     * Point the Stache and the blueprints at throwaway directories.
      */
     protected function setUp(): void
     {
@@ -80,20 +101,6 @@ abstract class StacheIsolatedTestCase extends TestCase
 
         Stache::clear();
         Blink::flush();
-
-        // Reconcile `published` on save, as the host's listener list does
-        // Drop the origin Blink cached for an entry before each save, so a localization saved by its
-        // origin's save reads the origin as saved. Without it the lookup returns the copy cached before
-        // the origin changed (UAMS-Web/aether-publishing#18). Registered first, so it runs before the listener.
-        Event::listen(EntrySaving::class, function (EntrySaving $event): void {
-            $id = $event->entry instanceof Entry ? $event->entry->id() : null;
-
-            if (\is_string($id)) {
-                Blink::forget('origin-Entry-'.$id);
-            }
-        });
-
-        Event::listen(EntrySaving::class, SyncEntryPublishedStatus::class);
     }
 
     /**

@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\Publishing;
 
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Arr;
+use Statamic\Events\EntrySaving;
 use Statamic\Providers\AddonServiceProvider;
+use Statamic\Statamic;
+use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
+use UAMSWeb\Aether\Publishing\Listeners\SyncEntryPublishedStatus;
 
 /**
  * Service provider for the add-on.
  *
  * The host application discovers it through `extra.laravel.providers` in
- * `composer.json`. Register the add-on's tags, fieldtypes, listeners, routes and
- * the like here, using the properties `AddonServiceProvider` documents, or in
- * `bootAddon()` for anything that needs Statamic booted first.
+ * `composer.json`. It registers the publishing listener, schedules the job that
+ * applies scheduled publishing, and merges and publishes the `scheduled_publishing`
+ * configuration.
  */
 class ServiceProvider extends AddonServiceProvider
 {
@@ -38,10 +44,70 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
+     * Register the publishing listener and merge the configuration before Statamic boots the add-on.
+     *
+     * The listener that keeps `published` in step with `status_and_visibility` is named in `$listen`
+     * here, and only here: {@see autoloadFilesFromFolder()} switches Statamic's discovery of
+     * `src/Listeners` off, so the registration is explicit and happens once. The configuration keeps the
+     * `scheduled_publishing` name it has in the site, so Statamic's own merge of `config/<handle>.php`
+     * is not used, and the merge happens here because the schedule reads it before `bootAddon()` runs.
+     */
+    public function register(): void
+    {
+        $this->listen = [
+            EntrySaving::class => [SyncEntryPublishedStatus::class],
+        ];
+
+        $this->mergeConfigFrom(__DIR__.'/../config/scheduled_publishing.php', 'scheduled_publishing');
+    }
+
+    /**
      * Boot the add-on once Statamic has booted.
      */
     public function bootAddon(): void
     {
-        // Register the add-on's behavior here
+        // Publish the configuration under the tag the README names
+        $this->publishes([
+            __DIR__.'/../config/scheduled_publishing.php' => config_path('scheduled_publishing.php'),
+        ], 'aether-publishing-config');
+    }
+
+    /**
+     * List the classes Statamic would discover in a folder of the add-on, except listeners.
+     *
+     * Statamic registers every class in `src/Listeners` that has a `handle()` method. This add-on
+     * names its listener in `$listen` instead, so the host's own registration of the same class
+     * cannot be mistaken for the add-on's, and a second listener added to the folder is not
+     * registered by accident.
+     *
+     * @param  string  $folder  The folder under the add-on's `src`.
+     * @param  class-string|null  $requiredClass  The class a discovered class must extend.
+     * @return array<mixed> The class names to register.
+     */
+    protected function autoloadFilesFromFolder($folder, $requiredClass = null): array
+    {
+        // Leave listeners to `$listen`
+        if ($folder === 'Listeners') {
+            return [];
+        }
+
+        return Arr::wrap(parent::autoloadFilesFromFolder($folder, $requiredClass));
+    }
+
+    /**
+     * Schedule the job that applies scheduled publishing.
+     *
+     * The cron expression is read in the zone the Control Panel shows the schedule fields in.
+     */
+    protected function schedule(Schedule $schedule): void
+    {
+        // An environment can carry the code without the schedule
+        if (! config()->boolean('scheduled_publishing.schedule.enabled')) {
+            return;
+        }
+
+        $schedule->job(new ApplyScheduledPublishing)
+            ->cron(config()->string('scheduled_publishing.schedule.cron'))
+            ->timezone(Statamic::displayTimezone());
     }
 }

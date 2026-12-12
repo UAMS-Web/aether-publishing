@@ -2,7 +2,15 @@
 
 declare(strict_types=1);
 
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Event as Events;
+use Statamic\Events\EntrySaving;
 use Statamic\Facades\Addon;
+use Statamic\Statamic;
+use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
+use UAMSWeb\Aether\Publishing\Listeners\SyncEntryPublishedStatus;
 use UAMSWeb\Aether\Publishing\ServiceProvider;
 
 /**
@@ -20,6 +28,70 @@ it('publishes its config file under the tag the README names', function (): void
     $paths = ServiceProvider::pathsToPublish(null, 'aether-publishing-config');
 
     // Expect the package config to publish to the app's config directory
-    expect(array_map(realpath(...), array_keys($paths)))->toBe([realpath(__DIR__.'/../../config/aether-publishing.php')])
-        ->and(array_values($paths))->toBe([config_path('aether-publishing.php')]);
+    expect(array_map(realpath(...), array_keys($paths)))->toBe([realpath(__DIR__.'/../../config/scheduled_publishing.php')])
+        ->and(array_values($paths))->toBe([config_path('scheduled_publishing.php')]);
+});
+
+it('merges its config under the name the site uses, with the keys unchanged', function (): void {
+    // Read the merged config
+    $config = config('scheduled_publishing');
+
+    // Expect the two keys the site reads, and their defaults
+    expect($config)->toBe(['schedule' => ['enabled' => true, 'cron' => '*/15 * * * *']]);
+});
+
+it('registers the publishing listener on EntrySaving exactly once', function (): void {
+    // Count the registered listeners that resolve to the publishing listener
+    $count = count(array_filter(
+        Arr::wrap(Events::getRawListeners()[EntrySaving::class] ?? []),
+        fn (mixed $listener): bool => $listener === SyncEntryPublishedStatus::class,
+    ));
+
+    // Expect it registered, and not twice
+    expect($count)->toBe(1);
+});
+
+it('schedules the job on the configured cron in the Control Panel time zone', function (): void {
+    // Find the job among the scheduled events
+    $events = collect(app(Schedule::class)->events())
+        ->filter(fn (Event $event): bool => $event->description === ApplyScheduledPublishing::class);
+
+    // Expect one event, on the default cron, in the display time zone
+    expect($events)->toHaveCount(1);
+
+    $event = $events->sole();
+    expect($event->expression)->toBe('*/15 * * * *');
+    expect($event->timezone)->toBe(Statamic::displayTimezone());
+});
+
+it('schedules nothing while the schedule is disabled', function (): void {
+    // Switch the schedule off and ask the provider to schedule onto a fresh schedule
+    config(['scheduled_publishing.schedule.enabled' => false]);
+    $schedule = new Schedule;
+    (fn () => $this->schedule($schedule))->call(new ServiceProvider(app()));
+
+    // Expect no event
+    expect($schedule->events())->toBe([]);
+});
+
+it('schedules the job on the cron the config names', function (): void {
+    // Name another cron and ask the provider to schedule onto a fresh schedule
+    config(['scheduled_publishing.schedule.cron' => '0 6 * * *']);
+    $schedule = new Schedule;
+    (fn () => $this->schedule($schedule))->call(new ServiceProvider(app()));
+
+    // Expect the one event on that cron
+    expect($schedule->events())->toHaveCount(1);
+    expect($schedule->events()[0]->expression)->toBe('0 6 * * *');
+});
+
+it('leaves the discovery of listeners off and the discovery of other folders on', function (): void {
+    // Forget what the booted provider discovered, then ask a fresh provider about two folders
+    app()->instance('statamic.autoloaded-addon-classes', collect());
+    $provider = new ServiceProvider(app());
+    $discover = fn (string $folder): array => (fn (): array => $this->autoloadFilesFromFolder($folder))->call($provider);
+
+    // Expect no listener, and the job class the `Jobs` folder holds
+    expect($discover('Listeners'))->toBe([])
+        ->and($discover('Jobs'))->toBe([ApplyScheduledPublishing::class]);
 });
