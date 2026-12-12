@@ -20,6 +20,7 @@ An entry with no `status_and_visibility` value keeps its own published state.
 
 - A change to the Published switch alone wins, and the status is brought in line with it.
 - A published entry that never stored a status stays published when the field's `draft` default is filled in.
+- The same rule applies to a localization, which stores no status of its own; see [Troubleshooting](Troubleshooting.md#a-localization-does-not-follow-its-origin).
 - A user without permission to publish the collection who chooses a live status gets `pending`.
 
 A save with no signed-in user (the command line or an import) is never downgraded.
@@ -40,7 +41,7 @@ The add-on reads these by handle and ships no blueprint or fieldset.
 | Key | Environment variable | Default | Effect |
 | --- | --- | --- | --- |
 | `scheduled_publishing.schedule.enabled` | `SCHEDULED_PUBLISHING_SCHEDULE_ENABLED` | `true` | Whether the job is scheduled |
-| `scheduled_publishing.schedule.cron` | `SCHEDULED_PUBLISHING_SCHEDULE_CRON` | `*/15 * * * *` | When the job runs, in the Control Panel's time zone |
+| `scheduled_publishing.schedule.cron` | `SCHEDULED_PUBLISHING_SCHEDULE_CRON` | `*/15 * * * *` | When the job runs, read in `statamic.system.display_timezone` (else `app.timezone`) |
 
 The older `PEOPLE_PUBLISHING_SCHEDULE_ENABLED` and `PEOPLE_PUBLISHING_SCHEDULE_CRON` are still read when the new names are not set.
 
@@ -48,14 +49,14 @@ Publish the file to change it: `php artisan vendor:publish --tag=aether-publishi
 
 ## Permissions
 
-`publish {collection} entries` is required to set a live status and to set or change `publish_at` and `unpublish_at`. Super users always may.
+`publish {collection} entries` is required to set a live status, to set or change `publish_at`, and to make any change to `unpublish_at`. Anyone who can edit the entry may clear `publish_at`. Super users always may.
 
 ## Log messages
 
 | Message | Meaning |
 | --- | --- |
 | `Applied scheduled publishing.` | One run finished, with its counts |
-| `Applied a scheduled publish.` | One entry was published |
+| `Applied a scheduled publish.` | One entry was published; localizations published with it are not logged or counted |
 | `Applied a scheduled unpublish.` | One entry was unpublished |
 | `No collection is registered for scheduled publishing, so no schedule was applied.` | See [Troubleshooting](Troubleshooting.md) |
 | `Ignored a stored schedule whose blueprint has no field for it.` | See [Troubleshooting](Troubleshooting.md) |
