@@ -6,6 +6,7 @@ namespace UAMSWeb\Aether\Publishing\Tests;
 
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
+use Statamic\Entries\Entry;
 use Statamic\Events\EntrySaving;
 use Statamic\Facades\Blink;
 use Statamic\Facades\Blueprint;
@@ -85,7 +86,9 @@ abstract class StacheIsolatedTestCase extends TestCase
         // origin's save reads the origin as saved. Without it the lookup returns the copy cached before
         // the origin changed (UAMS-Web/aether-publishing#18). Registered first, so it runs before the listener.
         Event::listen(EntrySaving::class, function (EntrySaving $event): void {
-            Blink::forget('origin-Entry-'.$event->entry->id());
+            if ($event->entry instanceof Entry) {
+                Blink::forget('origin-Entry-'.$event->entry->id());
+            }
         });
 
         Event::listen(EntrySaving::class, SyncEntryPublishedStatus::class);
