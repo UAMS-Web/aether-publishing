@@ -12,12 +12,12 @@
     ],
     "bands": {
         "suite": {
-            "expected": 0,
-            "why": "No test skips. The reusable workflow reads the band `suite`; every test in the Unit and Integration suites runs."
+            "expected": 2,
+            "why": "Two skips, both in tests/Integration/Publishing/ApplyScheduledPublishingTest.php: the localization tests that fail under Testbench and are in the site's suite (UAMS-Web/aether-publishing#18). The reusable workflow reads the band `suite`."
         },
         "parallel": {
-            "expected": 0,
-            "why": "No test skips. Every test in the Unit and Integration suites runs."
+            "expected": 2,
+            "why": "The same two skips as the suite band (UAMS-Web/aether-publishing#18)."
         }
     }
 }

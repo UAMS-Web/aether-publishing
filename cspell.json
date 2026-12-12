@@ -20,6 +20,14 @@
             // ids that `config.audit.ignore` is keyed on.
             "filename": ["**/composer.json"],
             "words": ["PKSA", "qprb", "cyvr"]
+        },
+        {
+            // Names that cannot be reworded (american-english-prose, first category) in the moved
+            // publishing tests and their base class: `Stache` is Statamic's content store, `health_nicu`
+            // and `uamsweb_common_status` are the host's site and fieldset handles, and `unpub` and
+            // `unaugmented` are the moved tests' own fixture slugs and wording.
+            "filename": ["**/tests/Integration/Publishing/**", "**/tests/StacheIsolatedTestCase.php", "**/src/Listeners/**", "**/src/Jobs/**"],
+            "words": ["Stache", "stache", "NICU", "nicu", "uamsweb", "unaugmented", "unpub"]
         }
     ],
     // scripts/spell.mjs reads files with --dot so .github/ and .githooks/ are checked, which also makes
