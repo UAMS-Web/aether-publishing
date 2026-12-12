@@ -19,4 +19,7 @@ require_once __DIR__.'/Support/Throwables.php';
 // mustBe() and mustBeString(), which fail by name when a value is not what a test needs
 require_once __DIR__.'/Support/TypeNarrowing.php';
 
+// The doubles the access gate's test classes share
+require_once __DIR__.'/Support/ProtectEntryDoubles.php';
+
 pest()->extend(StacheIsolatedTestCase::class)->in('Integration');

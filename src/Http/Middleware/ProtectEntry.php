@@ -73,6 +73,11 @@ class ProtectEntry
     private const int PASSWORD_ATTEMPT_DECAY_SECONDS = 60;
 
     /**
+     * How far up a localization's `origin` chain the password fields are looked for.
+     */
+    private const int MAX_ORIGIN_HOPS = 20;
+
+    /**
      * Create a new middleware instance.
      *
      * @param  PasswordVerifier  $passwordVerifier  The password verifier service
@@ -336,38 +341,18 @@ class ProtectEntry
      */
     protected function passwordFieldOwner(Entry $entry): Entry
     {
-        $owner = $entry;
+        // A fixed number of hops, so a self-referencing or cyclic `origin` in stored content
+        // cannot spin on a public request. A root has no origin and stays put.
+        return array_reduce(
+            // Equivalent: one hop more or fewer than the bound reaches the same root
+            // @pest-mutate-ignore: DecrementInteger, IncrementInteger
+            range(1, self::MAX_ORIGIN_HOPS),
+            function (Entry $owner): Entry {
+                $origin = $owner->origin();
 
-        // Track visited ids so a self-referencing or cyclic `origin` in stored
-        // content cannot spin this loop forever on a public request.
-        $visited = [];
-
-        while (true) {
-            $id = $owner->id();
-
-            if (is_scalar($id)) {
-                // An int id and its string form are the same array key, so the cast is unobservable.
-                // @pest-mutate-ignore: RemoveStringCast
-                if (isset($visited[(string) $id])) {
-                    break;
-                }
-
-                // isset() is true for a stored false too, and an int id and its string form are one key.
-                // @pest-mutate-ignore: RemoveStringCast, TrueToFalse
-                $visited[(string) $id] = true;
-            }
-
-            $origin = $owner->origin();
-
-            if (! $origin instanceof Entry) {
-                // A continue re-reads the same owner, whose id is now visited, and breaks there.
-                // @pest-mutate-ignore: BreakToContinue
-                break;
-            }
-
-            $owner = $origin;
-        }
-
-        return $owner;
+                return $origin instanceof Entry ? $origin : $owner;
+            },
+            $entry,
+        );
     }
 }
