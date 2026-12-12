@@ -37,3 +37,11 @@ it('resolves to one shared instance from the container', function (): void {
 
     expect($reflection->getAttributes(Singleton::class))->toHaveCount(1);
 });
+
+it('compares handles strictly, so two handles that are loosely equal stay apart', function (): void {
+    $registry = new ScheduledPublishingCollections;
+    $registry->register('1');
+    $registry->register('01');
+
+    expect($registry->all())->toBe(['1', '01']);
+});
