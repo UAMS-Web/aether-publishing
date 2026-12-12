@@ -251,6 +251,9 @@ class SyncEntryPublishedStatus
         }
 
         if ($entry->getOriginal('published') !== true) {
+            // Reached by a drafted localization re-saved with its origin, which Testbench reads as
+            // published; the host test of UAMS-Web/aether-publishing#21 pins it stays drafted.
+            // @pest-mutate-ignore: RemoveEarlyReturn
             return false;
         }
 
