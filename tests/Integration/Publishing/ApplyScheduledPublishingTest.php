@@ -823,6 +823,7 @@ it('keeps a legacy localization live when its unpublished legacy origin is edite
     $origin = scheduledPage('legacy-origin', 'draft');
     $origin->remove('status_and_visibility');
     $origin->saveQuietly();
+
     $localization = scheduledLocalization($origin, true);
 
     // An unrelated edit, with the field's default filled in as the Control Panel does
