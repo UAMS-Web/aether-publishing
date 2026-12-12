@@ -11,6 +11,9 @@
 
 declare(strict_types=1);
 
-use UAMSWeb\Aether\Publishing\Tests\TestCase;
+use UAMSWeb\Aether\Publishing\Tests\StacheIsolatedTestCase;
 
-pest()->extend(TestCase::class)->in('Integration');
+// Shared throwableFrom() helper, which asserts an operation completed cleanly in one invocation
+require_once __DIR__.'/Support/Throwables.php';
+
+pest()->extend(StacheIsolatedTestCase::class)->in('Integration');
