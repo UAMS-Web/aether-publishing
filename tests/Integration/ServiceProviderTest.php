@@ -153,12 +153,12 @@ it('leaves one gate where it is when the add-on boots again', function (): void 
 
 it("puts the gate at the front of a group that holds none of Statamic's middleware", function (): void {
     $router = app(Router::class);
-    $router->middlewareGroup('statamic.web', [Cache::class]);
+    $router->middlewareGroup('statamic.web', ['host.redirects', Cache::class]);
 
     bootedPublishingProvider()->bootAddon();
 
     expect(frontendGroup())
-        ->toBe([ProtectEntry::class, Cache::class, MarkProtectedEntryUncacheable::class]);
+        ->toBe([ProtectEntry::class, 'host.redirects', Cache::class, MarkProtectedEntryUncacheable::class]);
 });
 
 it('registers the tag the navigation templates read', function (): void {
@@ -190,4 +190,47 @@ it('keeps the gate when the HTTP kernel copies its groups onto the router again'
     expect(frontendGroup())->toBe([
         'host.redirects', ProtectEntry::class, StacheLock::class, Cache::class, MarkProtectedEntryUncacheable::class, 'host.late',
     ]);
+});
+
+it('places the gate by position when the group has gaps in its keys', function (): void {
+    // A host that filtered the group leaves keys that are not positions
+    app(Router::class)->middlewareGroup('statamic.web', [3 => 'host.redirects', 7 => StacheLock::class, 9 => Cache::class]);
+
+    bootedPublishingProvider()->bootAddon();
+
+    expect(frontendGroup())
+        ->toBe(['host.redirects', ProtectEntry::class, StacheLock::class, Cache::class, MarkProtectedEntryUncacheable::class]);
+});
+
+it('leaves the HTTP kernel alone when it does not own the frontend group', function (): void {
+    $kernel = mustBe(Kernel::class, app(HttpKernel::class), 'the HTTP kernel');
+    $groups = $kernel->getMiddlewareGroups();
+    unset($groups['statamic.web']);
+    $kernel->setMiddlewareGroups($groups);
+
+    // Present on the router alone, so a copy into the kernel would show
+    app(Router::class)->pushMiddlewareToGroup('web', 'router.only');
+
+    bootedPublishingProvider()->bootAddon();
+
+    expect($kernel->getMiddlewareGroups())->toBe($groups);
+});
+
+it("boots when the HTTP kernel is not Laravel's own", function (): void {
+    app()->instance(HttpKernel::class, Mockery::mock(HttpKernel::class));
+    app(HttpKernel::class);
+
+    bootedPublishingProvider()->bootAddon();
+
+    expect(frontendGroup())->toContain(ProtectEntry::class);
+});
+
+it("keeps the router's middleware priority when it copies the groups into the kernel", function (): void {
+    $kernel = mustBe(Kernel::class, app(HttpKernel::class), 'the HTTP kernel');
+    $kernel->setMiddlewareGroups(['statamic.web' => []] + $kernel->getMiddlewareGroups());
+    app(Router::class)->middlewarePriority[] = 'router.only';
+
+    bootedPublishingProvider()->bootAddon();
+
+    expect(app(Router::class)->middlewarePriority)->toContain('router.only');
 });

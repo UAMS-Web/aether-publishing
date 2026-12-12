@@ -96,6 +96,8 @@ class ServiceProvider extends AddonServiceProvider
         $group = array_values(Arr::wrap($router->getMiddlewareGroups()['statamic.web'] ?? []));
 
         // Leave a gate that is already in place where it is
+        // Equivalent: the group holds class names, so a loose match finds the same entries
+        // @pest-mutate-ignore: TrueToFalse
         if (! \in_array(ProtectEntry::class, $group, true)) {
             // Statamic's first middleware; without it the gate goes to the front
             $position = array_search(StacheLock::class, $group, true);
