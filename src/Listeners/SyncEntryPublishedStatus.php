@@ -300,6 +300,8 @@ class SyncEntryPublishedStatus
     {
         $id = $entry->id();
 
+        // Equivalent: a localization's own key is never read, since only a root's id is looked up
+        // @pest-mutate-ignore: BooleanOrToBooleanAnd
         if ($entry->hasOrigin() || ! is_scalar($id)) {
             return;
         }
@@ -311,6 +313,8 @@ class SyncEntryPublishedStatus
         Blink::forget($key);
 
         if ($entry->getOriginal('published') !== true && (! \is_string($stored) || $stored === '')) {
+            // Equivalent: only the key's presence is read
+            // @pest-mutate-ignore: TrueToFalse
             Blink::put($key, true);
         }
     }
@@ -321,6 +325,8 @@ class SyncEntryPublishedStatus
     private function hasLegacyOrigin(Entry $localization): bool
     {
         $root = $localization->root();
+        // Equivalent: a root is an entry, so the narrowing never turns one away
+        // @pest-mutate-ignore: InstanceOfToTrue
         $id = $root instanceof Entry ? $root->id() : null;
 
         return is_scalar($id) && Blink::has(sprintf(self::LEGACY_ORIGIN_KEY, $id));

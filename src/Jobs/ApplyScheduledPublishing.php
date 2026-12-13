@@ -208,6 +208,8 @@ final class ApplyScheduledPublishing implements ShouldQueue
             $isLive = $localization->published() === true;
 
             // A localization that was not live is neither saved, counted nor logged
+            // Equivalent: the ids are strings, so a loose match finds the same ones
+            // @pest-mutate-ignore: TrueToFalse
             if (! $isLive && ! \in_array($localization->id(), $wereLive, true)) {
                 continue;
             }
