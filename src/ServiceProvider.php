@@ -16,7 +16,7 @@ use Statamic\Statamic;
 use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
 use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
 use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
-use UAMSWeb\Aether\Publishing\Listeners\SyncEntryPublishedStatus;
+use UAMSWeb\Aether\Publishing\Listeners\RevertPublisherOnlyChanges;
 use UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess;
 
 /**
@@ -53,7 +53,7 @@ class ServiceProvider extends AddonServiceProvider
     /**
      * Register the publishing listener and merge the configuration before Statamic boots the add-on.
      *
-     * The listener that keeps `published` in step with `status_and_visibility` is named in `$listen`
+     * The listener that puts back a schedule a non-publisher changed is named in `$listen`
      * here, and only here: {@see autoloadFilesFromFolder()} switches Statamic's discovery of
      * `src/Listeners` off, so the registration is explicit and happens once. The configuration keeps the
      * `scheduled_publishing` name it has in the site, so Statamic's own merge of `config/<handle>.php`
@@ -62,7 +62,7 @@ class ServiceProvider extends AddonServiceProvider
     public function register(): void
     {
         $this->listen = [
-            EntrySaving::class => [SyncEntryPublishedStatus::class],
+            EntrySaving::class => [RevertPublisherOnlyChanges::class],
         ];
 
         $this->mergeConfigFrom(__DIR__.'/../config/scheduled_publishing.php', 'scheduled_publishing');
@@ -123,7 +123,7 @@ class ServiceProvider extends AddonServiceProvider
      *
      * A host that appends to the group in `bootstrap/app.php` makes the kernel own it, and any
      * later change to a kernel group copies the kernel's groups over the router's. Without this
-     * the next such change would drop the gate, and a private entry would be served.
+     * the next such change would drop the gate, and an editors-only entry would be served.
      */
     private function keepGateThroughKernelSync(Router $router, HttpKernel $kernel): void
     {

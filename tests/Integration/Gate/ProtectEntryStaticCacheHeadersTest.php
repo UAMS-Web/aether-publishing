@@ -59,7 +59,7 @@ function cacheProbeEntry(string $slug, array $data): void
 }
 
 it('sends the private header with the 404 a guest gets for a private entry', function (): void {
-    cacheProbeEntry('private-probe', ['status_and_visibility' => 'private']);
+    cacheProbeEntry('private-probe', ['editors_only' => true]);
 
     $response = $this->get('/private-probe');
 

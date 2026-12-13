@@ -22,11 +22,11 @@ use UAMSWeb\Aether\Publishing\Support\Entries\Restriction;
 use UAMSWeb\Aether\Shared\Entries\PasswordVerifier;
 
 /**
- * Middleware to protect Statamic entries by status/visibility (UAMS-Web/uams-statamic-archive#223).
+ * Middleware to protect Statamic entries by their restrictions (UAMS-Web/uams-statamic-archive#223).
  *
  * Enforces two `uamsweb_common_status` behaviors on the front end:
  *
- *   - **`private`**: an entry that is live (`published`) but restricted to
+ *   - **`editors_only`**: an entry that is live (`published`) but restricted to
  *     privileged users; it 404s for guests and users without edit rights on its
  *     collection, so it never leaks to the public while staying reachable for
  *     admins/editors.
@@ -42,9 +42,9 @@ use UAMSWeb\Aether\Shared\Entries\PasswordVerifier;
  * is checked before the password, so a refused visitor is never prompted.
  *
  * Every response for a gated entry carries the header Statamic's static cache
- * reads ({@see Cache}): `X-Statamic-Private` for a `private` entry and
+ * reads ({@see Cache}): `X-Statamic-Private` for an editors-only entry and
  * `X-Statamic-Protected` for a password-protected one. The cache keys on the URL
- * alone, so without the header an editor's view of a private entry, or one
+ * alone, so without the header an editor's view of an editors-only entry, or one
  * visitor's unlocked page, would be stored and served to everyone at that URL.
  *
  * On a frontend route this middleware runs BEFORE {@see Cache} (UAMS-Web/uams-statamic#1929),
@@ -59,7 +59,7 @@ use UAMSWeb\Aether\Shared\Entries\PasswordVerifier;
 class ProtectEntry
 {
     /**
-     * Request attribute set when the entry let through is `private`.
+     * Request attribute set when the entry let through is editors-only.
      */
     public const string PRIVATE_ATTRIBUTE = 'uams.protect_entry.private';
 
@@ -134,10 +134,10 @@ class ProtectEntry
             $entry = $resolved instanceof Page ? $resolved->entry() : $resolved;
         }
 
-        // A `private` entry is live but restricted: hide it (404) from anyone who
+        // An editors-only entry is live but restricted: hide it (404) from anyone who
         // cannot publish its collection, while leaving it reachable for
         // admins/editors. `value()` (not `get()`) so a secondary-site localization
-        // resolves the origin's value: the status field is `localizable: false`,
+        // resolves the origin's value: the `editors_only` field is `localizable: false`,
         // so a localization has no own copy and `get()` would return null and leak.
         if (
             $entry instanceof Entry
@@ -332,7 +332,7 @@ class ProtectEntry
      * the matching headers there, where the cache can still see them.
      *
      * @param  Request  $request  The request being let through
-     * @param  bool  $private  Whether the entry's status is `private`
+     * @param  bool  $private  Whether the entry's Editors Only switch is on
      * @param  bool  $protected  Whether the entry is password-protected
      */
     protected function recordGate(Request $request, bool $private, bool $protected): void
@@ -351,7 +351,7 @@ class ProtectEntry
      * cache; setting them here as well keeps the response marked wherever it goes.
      *
      * @param  Response  $response  The response about to be returned
-     * @param  bool  $private  Whether the entry's status is `private`
+     * @param  bool  $private  Whether the entry's Editors Only switch is on
      * @param  bool  $protected  Whether the entry is password-protected
      * @return Response The same response, with the matching headers set
      */

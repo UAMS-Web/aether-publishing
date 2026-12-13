@@ -9,7 +9,7 @@ use Statamic\Search\QueryBuilder as SearchQueryBuilder;
 use UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess;
 
 /**
- * The `hide_unreadable_entries` query scope: drop the `private` and restricted
+ * The `hide_unreadable_entries` query scope: drop the editors-only and restricted
  * entries the current visitor may not read, before the listing paginates.
  */
 class HideUnreadableEntries extends Scope

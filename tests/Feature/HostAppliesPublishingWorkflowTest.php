@@ -8,6 +8,8 @@ use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
+use Mockery;
+use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Entry as EntryModel;
 use Statamic\Facades\Blink;
 use Statamic\Facades\Blueprint;
@@ -15,6 +17,7 @@ use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use Statamic\Facades\Path;
 use Statamic\Facades\Stache;
+use Statamic\Facades\User as UserFacade;
 use Tests\TestCase;
 use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
 
@@ -84,7 +87,7 @@ final class HostAppliesPublishingWorkflowTest extends TestCase
             /** @var \Statamic\Fields\Blueprint $blueprint */
             $blueprint = Blueprint::makeFromFields([
                 'title' => ['type' => 'text'],
-                'status_and_visibility' => ['type' => 'select', 'localizable' => false],
+                'publish_at' => ['type' => 'date', 'time_enabled' => true, 'localizable' => false],
             ]);
             $blueprint->setHandle($blueprintHandle);
             $blueprint->setNamespace('collections.'.$handle);
@@ -108,36 +111,27 @@ final class HostAppliesPublishingWorkflowTest extends TestCase
     }
 
     /**
-     * Save an entry with a stored status, with the listeners the host registered.
-     *
-     * @param  string  $collection  The collection handle.
-     * @param  string  $status  The stored `status_and_visibility`.
-     */
-    private function saveWithStatus(string $collection, string $status): EntryModel
-    {
-        /** @var EntryModel $entry */
-        $entry = Entry::make();
-        $entry->collection($collection);
-        $entry->blueprint(self::COLLECTIONS[$collection]);
-        $entry->slug($collection.'-'.$status);
-        $entry->data(['title' => ucfirst($collection).' '.$status, 'status_and_visibility' => $status]);
-        $entry->save();
-
-        /** @var EntryModel $found */
-        $found = Entry::find($entry->id());
-
-        return $found;
-    }
-
-    /**
      * The listener the provider registered runs on a save in each collection that takes part.
      */
     public function test_a_save_in_each_collection_reaches_the_listener(): void
     {
-        foreach (array_keys(self::COLLECTIONS) as $collection) {
-            // A status of `published` publishes the entry, and `draft` leaves it unpublished
-            $this->assertTrue($this->saveWithStatus($collection, 'published')->published(), $collection.' published');
-            $this->assertFalse($this->saveWithStatus($collection, 'draft')->published(), $collection.' draft');
+        // Someone who may not publish anything, so the listener puts their schedule back
+        $user = Mockery::mock(User::class);
+        $user->shouldReceive('isSuper')->andReturn(false);
+        $user->shouldReceive('hasPermission')->andReturn(false);
+        $user->shouldReceive('id')->andReturn('non-publisher');
+        UserFacade::shouldReceive('current')->andReturn($user);
+
+        foreach (self::COLLECTIONS as $collection => $blueprintHandle) {
+            /** @var EntryModel $entry */
+            $entry = Entry::make();
+            $entry->collection($collection);
+            $entry->blueprint($blueprintHandle);
+            $entry->slug($collection.'-scheduled');
+            $entry->data(['title' => ucfirst($collection), 'publish_at' => '2030-01-01 09:00']);
+            $entry->save();
+
+            $this->assertNull($entry->get('publish_at'), $collection);
         }
     }
 

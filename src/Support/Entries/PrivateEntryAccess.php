@@ -13,14 +13,14 @@ use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
 use UAMSWeb\Aether\Publishing\Tags\CanViewPrivateEntry;
 
 /**
- * The single source of truth for who may view a `private` entry (UAMS-Web/uams-statamic-archive#223, UAMS-Web/uams-statamic-archive#1152).
+ * The single source of truth for who may view an editors-only entry (UAMS-Web/uams-statamic-archive#223, UAMS-Web/uams-statamic-archive#1152).
  *
- * A `private` entry is live (`published`) but restricted: it must never leak to
+ * An editors-only entry is live (`published`) but restricted: it must never leak to
  * the public, yet it stays reachable (and visible in the primary nav) for the
  * privileged users who can open it. {@see ProtectEntry}
  * enforces the 404 for the front-end request; {@see CanViewPrivateEntry}
  * drives the nav's per-item visibility. Both defer here so the nav can never show
- * a private entry the middleware would then 404 (or hide one it would serve).
+ * an editors-only entry the middleware would then 404 (or hide one it would serve).
  */
 class PrivateEntryAccess
 {
@@ -31,24 +31,25 @@ class PrivateEntryAccess
      * so a localization reads its origin's value.
      *
      * @param  Entry  $entry  The entry being read
-     * @return bool Whether the entry is `private`
+     * @return bool Whether the entry is editors-only
      */
     public function isPrivate(Entry $entry): bool
     {
-        return $entry->value('status_and_visibility') === 'private';
+        // Cast rather than compared, so a truthy value written by hand still restricts
+        return (bool) $entry->value('editors_only');
     }
 
     /**
-     * Whether the current user may view a `private` entry.
+     * Whether the current user may view an editors-only entry.
      *
      * A super user always may; otherwise the user must be able to *publish* the
      * entry's collection, the capability that separates an editor (who may see
      * private content) from a lesser role such as `contributor`, which holds
-     * `view`/`edit` to author drafts but must not read others' private entries
+     * `view`/`edit` to author drafts but must not read others' editors-only entries
      * (WordPress's `read_private_posts`). Guests, and a missing entry/collection,
      * never may.
      *
-     * @param  Entry|null  $entry  The private entry in question
+     * @param  Entry|null  $entry  The editors-only entry in question
      * @return bool Whether the current user is permitted to view it
      */
     public function canView(?Entry $entry): bool

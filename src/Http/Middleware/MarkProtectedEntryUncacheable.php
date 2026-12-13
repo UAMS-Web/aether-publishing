@@ -28,7 +28,7 @@ final class MarkProtectedEntryUncacheable
      * Keep the page being rendered out of the static cache, because what it shows depends on who asked.
      *
      * The gate marks an entry's own page. This covers every other page that offers a
-     * `private` or restricted entry to someone who may read it, such as a listing or a
+     * editors-only or restricted entry to someone who may read it, such as a listing or a
      * menu: the cache keys on the URL alone and would serve that page to everyone.
      */
     public static function varyByVisitor(): void

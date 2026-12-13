@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Entry;
+use Statamic\Facades\Collection;
+use Statamic\Facades\Entry as EntryFacade;
 use Statamic\Facades\User as UserFacade;
 use UAMSWeb\Aether\Publishing\Contracts\SuppliesEntryRestrictions;
 use UAMSWeb\Aether\Publishing\Support\Entries\Restriction;
@@ -77,4 +79,40 @@ function restrictionUser(string|int $id, array $roles = [], array $groups = [], 
     $user->shouldReceive('hasPermission')->andReturnUsing(fn (string $p): bool => in_array($p, $permissions, true));
 
     return mustBe(User::class, $user, 'the user double');
+}
+
+/**
+ * Save the collections the restriction tests use.
+ */
+function restrictedCollections(): void
+{
+    foreach (['pages', 'posts', 'people', 'knowledge_bases'] as $handle) {
+        Collection::make($handle)->save();
+    }
+
+    /** @var Statamic\Entries\Collection $collection */
+    $collection = Collection::make('restricted_probe');
+    $collection->sites(['default']);
+    $collection->routes('{slug}');
+    $collection->save();
+}
+
+/**
+ * Persist a published entry whose id and slug are the given name.
+ *
+ * @param  array<string, mixed>  $data
+ */
+function restrictedProbe(string $name, array $data = []): Entry
+{
+    /** @var Entry $entry */
+    $entry = EntryFacade::make();
+    $entry->collection('restricted_probe');
+    $entry->id($name);
+    $entry->slug($name);
+    $entry->locale('default');
+    $entry->published(true);
+    $entry->data($data + ['title' => 'Probe '.$name]);
+    $entry->saveQuietly();
+
+    return $entry;
 }

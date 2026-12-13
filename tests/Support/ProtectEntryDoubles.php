@@ -26,13 +26,13 @@ function protectEntryMiddleware(): ProtectEntry
 /**
  * Build a Mockery entry double mirroring the original `fakeEntry` helper.
  */
-function protectEntryFakeEntry(bool $protected, string|int|null $id = 'entry-1', ?string $password = null, ?string $status = null, string $collectionHandle = 'posts', bool $selfOrigin = false): Entry
+function protectEntryFakeEntry(bool $protected, string|int|null $id = 'entry-1', ?string $password = null, ?bool $editorsOnly = null, string $collectionHandle = 'posts', bool $selfOrigin = false): Entry
 {
     $entry = Mockery::mock(Entry::class);
     // The middleware reads the gate fields via value() (origin fallback for the
-    // localizable:false status/password fields); PasswordVerifier reads the
+    // localizable:false editors-only and password fields); PasswordVerifier reads the
     // password fields via get().
-    $entry->shouldReceive('value')->with('status_and_visibility')->andReturn($status);
+    $entry->shouldReceive('value')->with('editors_only')->andReturn($editorsOnly);
     $entry->shouldReceive('value')->with('password_protected')->andReturn($protected);
     $entry->shouldReceive('id')->andReturn($id);
     // ---

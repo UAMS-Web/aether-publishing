@@ -75,3 +75,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Merging the gate first and removing the site's gate in the same switch: it ties two moves into one site change.
 
 **Companion.** `UAMS-Web/aether-publishing#16`.
+
+## 2026-12-13: Published is Statamic's switch, and schedules write it on each localization (#30)
+
+**Decision.** An entry's state is Statamic's Published switch plus `editors_only`. The status field is not read, and no listener enforces the publish permission: Statamic's controllers do. A scheduled publish that publishes an origin publishes its localizations, and a scheduled unpublish takes them down. An origin that is already published leaves them as they are.
+
+**Why.** Statamic stores Published per localization, so the job is the only thing that can carry a schedule to them.
+
+**Rejected.** Scheduling only the origin: localizations would stay live after a scheduled unpublish. A listener that copies every Published change to localizations: it would override a localization taken down by hand.
+
+**Companion.** `UAMS-Web/aether-shared#124`, `UAMS-Web/uams-statamic#2037`.

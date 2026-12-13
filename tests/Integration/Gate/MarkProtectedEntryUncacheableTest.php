@@ -53,7 +53,7 @@ beforeEach(function (): void {
 function protectedCacheEntry(string $id, ?string $status, bool $protected, bool $canViewPrivate): void
 {
     $entry = Mockery::mock(Entry::class);
-    $entry->shouldReceive('value')->with('status_and_visibility')->andReturn($status);
+    $entry->shouldReceive('value')->with('editors_only')->andReturn($status === 'private');
     $entry->shouldReceive('value')->with('password_protected')->andReturn($protected);
     $entry->shouldReceive('id')->andReturn($id);
 

@@ -1,38 +1,18 @@
-The statuses, fields, settings, permissions and log messages of the publishing workflow, and what the access gate does.
+The publishing switches, fields, settings, permissions and log messages of the publishing workflow, and what the access gate does.
 
-## Statuses
+## Published and Editors Only
 
-The listener reads `status_and_visibility` when an entry saves.
+Since v0.4.0 an entry's state is two switches. The Editors Only field comes from `uams-web/aether-shared` 0.14 or later. **Published** is Statamic's own switch, and nothing here changes it on save. **Editors Only** (`editors_only`) limits a published entry to super users and those with `publish {collection} entries`. Statamic itself stops anyone without that permission from turning Published on in the Control Panel, and this add-on puts back their turning Editors Only off.
 
-| Status | Entry is published |
-| --- | --- |
-| `draft` | No |
-| `pending` | No |
-| `scheduled` | Yes; on a dated collection the entry date is set from `date_scheduled` |
-| `published` | Yes |
-| `private` | Yes |
-
-An entry with no `status_and_visibility` value keeps its own published state.
-
-## Rules applied on save
-
-- A change to the Published switch alone wins, and the status is brought in line with it.
-- A published entry that never stored a status stays published when the field's `draft` default is filled in.
-- A localization follows its origin's status, `draft` included; see [Troubleshooting](Troubleshooting.md#a-localization-does-not-follow-its-origin) for one that does not.
-- A user without permission to publish the collection who chooses a live status gets `pending`.
-
-A save with no signed-in user (the command line or an import) is never downgraded.
+The `status_and_visibility` field of earlier releases is no longer read. An entry that stores `status_and_visibility: private` is public until it is converted to `editors_only: true`.
 
 ## Fields
 
 | Handle | Used for |
 | --- | --- |
-| `status_and_visibility` | The status above |
-| `date_scheduled` | The go-live date of a `scheduled` entry on a dated collection |
+| `editors_only` | Whether only editors may read the entry |
 | `publish_at` | When the job publishes the entry |
 | `unpublish_at` | When the job unpublishes the entry |
-
-The add-on reads these by handle and ships no blueprint or fieldset.
 
 ## Settings
 
@@ -51,7 +31,7 @@ Since v0.2.0. The gate runs on every route that carries the `statamic.web` middl
 
 | Entry | What a visitor gets |
 | --- | --- |
-| `status_and_visibility` is `private` | 404, unless the user is a super user or has `publish {collection} entries` |
+| `editors_only` is on | 404, unless the user is a super user or has `publish {collection} entries` |
 | `password_protected` is on | A password prompt; the unlock is kept in the session |
 
 The password is read from `visibility_password` and checked against its hash. The host hashes it when the entry saves; this add-on does not. Ten attempts a minute are allowed per address and entry, then the answer is `429`.
@@ -91,7 +71,7 @@ With Statamic's static caching on, a page that offers a `private` or restricted 
 
 ## Permissions
 
-`publish {collection} entries` is required to set a live status, to set or change `publish_at`, and to make any change to `unpublish_at`. Anyone who can edit the entry may clear `publish_at`. Super users always may.
+`publish {collection} entries` is required to turn `editors_only` off, to set or change `publish_at`, and to make any change to `unpublish_at`. Anyone who can edit the entry may clear `publish_at`. Super users always may.
 
 ## Log messages
 

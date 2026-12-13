@@ -17,7 +17,7 @@ use Statamic\Fields\Field;
 use Statamic\Fields\Fieldtype;
 use Statamic\Stache\Query\EntryQueryBuilder;
 use Throwable;
-use UAMSWeb\Aether\Publishing\Listeners\SyncEntryPublishedStatus;
+use UAMSWeb\Aether\Publishing\Listeners\RevertPublisherOnlyChanges;
 use UAMSWeb\Aether\Publishing\ScheduledPublishingCollections;
 
 /**
@@ -28,38 +28,25 @@ use UAMSWeb\Aether\Publishing\ScheduledPublishingCollections;
  * back until a go-live time. Their blueprints carry two optional fields instead,
  * `publish_at` and `unpublish_at`, and this job applies them: an entry whose
  * `publish_at` has passed is published, and one whose `unpublish_at` has passed is set
- * back to draft. When both have passed, the later of the two decides the outcome.
+ * back to unpublished. When both have passed, the later of the two decides the outcome.
  *
  * A field is cleared once the job has applied it, so a schedule acts once. Without
  * that, an editor who unpublished an entry after its `publish_at` would see it
  * republished on the next run.
  *
  * The schedule fields are `localizable: false`, so only an origin carries them, and a
- * localization follows its origin (UAMS-Web/uams-statamic-archive#2621). Saving the origin re-saves its
- * direct descendants, and {@see SyncEntryPublishedStatus} maps the shared `status_and_visibility`
- * onto each one's `published` flag, for a publish and an unpublish alike. After an unpublish this
- * job also takes down a localization that stores a live status of its own, writing only its
- * `published` flag.
+ * localization follows its origin (UAMS-Web/uams-statamic-archive#2621). Statamic stores Published
+ * per localization, so this job writes it on each: a scheduled publish that publishes the origin
+ * publishes its localizations too, and a scheduled unpublish takes every one of them down.
  *
- * Every transition is logged. The status is written through `status_and_visibility`,
- * which {@see SyncEntryPublishedStatus} maps to `published` on save,
- * and that listener only keeps a schedule a publisher set.
+ * Every transition is logged, and {@see RevertPublisherOnlyChanges} keeps only a schedule a
+ * publisher set.
  *
  * Dispatched by the host's schedule.
  */
 final class ApplyScheduledPublishing implements ShouldQueue
 {
     use Queueable;
-
-    /**
-     * Statuses a scheduled publish may promote to `published`.
-     *
-     * `private` and `published` are already live, so a due `publish_at` on one of them
-     * is cleared without a transition.
-     *
-     * @var list<string>
-     */
-    private const array PUBLISHABLE_STATUSES = ['draft', 'pending'];
 
     /**
      * Every collection this job schedules: those registered with {@see ScheduledPublishingCollections}.
@@ -174,17 +161,15 @@ final class ApplyScheduledPublishing implements ShouldQueue
 
         $action = $shouldPublish ? $this->publish($entry) : $this->unpublish($entry);
 
-        // Read before the save, which carries the origin's draft status to its localizations
-        /** @var Collection<int, Entry> $descendants */
-        $descendants = $entry->descendants();
+        // An origin that was already live publishes nothing, so a localization taken down by
+        // hand stays down
+        $carry = ! $shouldPublish || $action !== null;
 
-        $wereLive = $shouldPublish ? [] : $descendants
-            ->filter(fn (Entry $localization): bool => $localization->published() === true)
-            ->map(fn (Entry $localization): mixed => $localization->id())
-            ->values()
-            ->all();
+        // The localizations are written first. The origin's save is what consumes the
+        // schedule, so a localization that cannot be saved is tried again on the next run
+        $moved = $carry ? $this->carryToLocalizations($entry, $shouldPublish) : [];
 
-        // A full save, so caches, the search index and the status listener hear about it
+        // A full save, so caches and the search index hear about it
         $entry->save();
 
         $actions = [];
@@ -194,42 +179,45 @@ final class ApplyScheduledPublishing implements ShouldQueue
             $this->logTransition($entry, $action, $publishAt, $unpublishAt);
         }
 
-        // The origin's save has already carried a publish to its localizations
-        if ($shouldPublish) {
-            return $actions;
-        }
-
-        /** @var Collection<int, Entry> $localizations */
-        $localizations = $entry->descendants();
-
-        foreach ($localizations as $localization) {
-            // The origin's save has taken most down already. One that stores a status of its
-            // own is still live, or has just been published by that save, and is taken down here
-            $isLive = $localization->published() === true;
-
-            // A localization that was not live is neither saved, counted nor logged
-            // Equivalent: the ids are strings, so a loose match finds the same ones
-            // @pest-mutate-ignore: TrueToFalse
-            if (! $isLive && ! \in_array($localization->id(), $wereLive, true)) {
-                continue;
+        // Localizations published with their origin are not counted or logged
+        if (! $shouldPublish) {
+            foreach ($moved as $localization) {
+                $actions[] = 'unpublished';
+                $this->logTransition($localization, 'unpublished', $publishAt, $unpublishAt, $entry);
             }
-
-            if ($isLive) {
-                $localization->published(false);
-                $localization->save();
-            }
-
-            $actions[] = 'unpublished';
-            $this->logTransition($localization, 'unpublished', $publishAt, $unpublishAt, $entry);
         }
 
         return $actions;
     }
 
     /**
+     * Set Published on every localization of an origin that does not already match.
+     *
+     * @return list<Entry> The localizations changed.
+     */
+    private function carryToLocalizations(Entry $origin, bool $published): array
+    {
+        /** @var Collection<int, Entry> $localizations */
+        $localizations = $origin->descendants();
+        $moved = [];
+
+        foreach ($localizations as $localization) {
+            if (($localization->published() === true) === $published) {
+                continue;
+            }
+
+            $localization->published($published);
+            $localization->save();
+            $moved[] = $localization;
+        }
+
+        return $moved;
+    }
+
+    /**
      * Log one applied transition.
      *
-     * @param  Entry  $entry  The entry whose status changed.
+     * @param  Entry  $entry  The entry whose published state changed.
      * @param  'published'|'unpublished'  $action  The transition.
      * @param  CarbonInterface|null  $publishAt  The origin's due `publish_at`, if any.
      * @param  CarbonInterface|null  $unpublishAt  The origin's due `unpublish_at`, if any.
@@ -261,24 +249,17 @@ final class ApplyScheduledPublishing implements ShouldQueue
      */
     private function publish(Entry $entry): ?string
     {
-        $status = $entry->get('status_and_visibility');
-
-        if ($status !== null && ! \in_array($status, self::PUBLISHABLE_STATUSES, true)) {
+        if ($entry->published()) {
             return null;
         }
 
-        if ($status === null && $entry->published()) {
-            return null;
-        }
-
-        $entry->set('status_and_visibility', 'published');
         $entry->published(true);
 
         return 'published';
     }
 
     /**
-     * Set a live entry back to draft.
+     * Unpublish a live entry.
      *
      * @return 'unpublished'|null The transition, or null when it was not live.
      */
@@ -288,7 +269,6 @@ final class ApplyScheduledPublishing implements ShouldQueue
             return null;
         }
 
-        $entry->set('status_and_visibility', 'draft');
         $entry->published(false);
 
         return 'unpublished';
@@ -299,7 +279,7 @@ final class ApplyScheduledPublishing implements ShouldQueue
      *
      * A CP save stores the Date fieldtype's formatted string and a programmatic save may
      * store a Carbon, so the value is resolved with `augment()` as
-     * {@see SyncEntryPublishedStatus} resolves `date_scheduled`.
+     * Statamic itself resolves a date field.
      *
      * @param  Entry  $entry  The scheduled entry.
      * @param  string  $handle  `publish_at` or `unpublish_at`.
