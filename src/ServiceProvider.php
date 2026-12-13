@@ -123,7 +123,7 @@ class ServiceProvider extends AddonServiceProvider
      *
      * A host that appends to the group in `bootstrap/app.php` makes the kernel own it, and any
      * later change to a kernel group copies the kernel's groups over the router's. Without this
-     * the next such change would drop the gate, and a private entry would be served.
+     * the next such change would drop the gate, and an editors-only entry would be served.
      */
     private function keepGateThroughKernelSync(Router $router, HttpKernel $kernel): void
     {

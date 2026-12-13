@@ -14,7 +14,7 @@ use UAMSWeb\Aether\Publishing\Contracts\SuppliesEntryRestrictions;
 use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
 
 /**
- * Whether the current visitor may read an entry: its `private` status and the
+ * Whether the current visitor may read an entry: its Editors Only switch and the
  * restrictions other packages supply, in one answer.
  *
  * Those who may publish the entry's collection may always read it
@@ -39,7 +39,7 @@ class EntryAccess
     ) {}
 
     /**
-     * Whether the entry is kept from the public, by its status or by a restriction.
+     * Whether the entry is kept from the public, by that switch or by a restriction.
      *
      * A sitemap or a feed, which every visitor reads, leaves these out.
      *
@@ -95,7 +95,7 @@ class EntryAccess
     }
 
     /**
-     * The ids of every restricted or `private` entry the current visitor may not read.
+     * The ids of every restricted or editors-only entry the current visitor may not read.
      *
      * @return list<string>
      */

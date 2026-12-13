@@ -12,7 +12,7 @@ use UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess;
 
 /**
  * The {{ can_view_entry }} tag: whether the current visitor may read the entry
- * with the given id, whether it is `private`, restricted or neither.
+ * with the given id, whether it is editors-only, restricted or neither.
  *
  * Navigation and listings guard their items with it, so they offer nothing the
  * access gate would refuse.
