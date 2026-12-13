@@ -139,19 +139,19 @@ class ProtectEntry
         // admins/editors. `value()` (not `get()`) so a secondary-site localization
         // resolves the origin's value: the status field is `localizable: false`,
         // so a localization has no own copy and `get()` would return null and leak.
-        $private = false;
-
-        if ($entry instanceof Entry && $this->privateEntryAccess->isPrivate($entry)) {
-            $private = true;
-
-            if (! $this->privateEntryAccess->canView($entry)) {
-                // The header keeps the half-measure cache, which stores 404s, from
-                // pinning this refusal at a URL an editor may open.
-                // The 404 page does not render the exception message, so its text is never sent.
-                // @pest-mutate-ignore: EmptyStringToNotEmpty
-                abort(404, '', ['X-Statamic-Private' => 'true']);
-            }
+        if (
+            $entry instanceof Entry
+            && $this->privateEntryAccess->isPrivate($entry)
+            && ! $this->privateEntryAccess->canView($entry)
+        ) {
+            // The header keeps the half-measure cache, which stores 404s, from
+            // pinning this refusal at a URL an editor may open.
+            // The 404 page does not render the exception message, so its text is never sent.
+            // @pest-mutate-ignore: EmptyStringToNotEmpty
+            abort(404, '', ['X-Statamic-Private' => 'true']);
         }
+
+        $private = false;
 
         // An entry another package restricts is refused before its password is asked for
         if ($entry instanceof Entry) {
@@ -161,8 +161,8 @@ class ProtectEntry
                 return $this->uncacheable($this->refuse($entry, $refusal), true, false);
             }
 
-            // A restricted entry let through is kept out of the static cache, as a private one is
-            $private = $private || $this->entryAccess->isRestricted($entry);
+            // A private or restricted entry let through is kept out of the static cache
+            $private = $this->entryAccess->isRestricted($entry);
         }
 
         // Check if the entry requires password protection (origin-fallback value,

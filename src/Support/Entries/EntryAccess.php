@@ -106,6 +106,8 @@ class EntryAccess
 
         /** @var Builder $query */
         $query = EntryFacade::query();
+        // Narrows what is read. Every candidate is checked again below, so without it only the time differs.
+        // @pest-mutate-ignore: RemoveMethodCall
         $query->where('status_and_visibility', 'private');
 
         /** @var iterable<Entry> $private */
@@ -128,7 +130,7 @@ class EntryAccess
 
         $hidden = [];
 
-        foreach (array_values(array_unique($candidates)) as $id) {
+        foreach (array_unique($candidates) as $id) {
             $entry = EntryFacade::find($id);
 
             if ($entry instanceof Entry && ! $this->canView($entry)) {

@@ -8,6 +8,7 @@ use Illuminate\Http\Response;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\View;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+use Statamic\Contracts\Auth\User;
 use Statamic\Contracts\Search\Result;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Collection;
@@ -90,6 +91,7 @@ it('admits a visitor matching a selected category and refuses another', function
     'users with a numeric id' => [new Restriction(users: ['7']), [7], [8]],
     'roles' => [new Restriction(roles: ['nurse']), ['ann', ['nurse']], ['bob', ['porter']]],
     'groups' => [new Restriction(groups: ['cardiology']), ['ann', [], ['cardiology']], ['bob', [], ['oncology']]],
+    'an id that only compares equal as a number' => [new Restriction(users: ['10']), ['10'], ['10.0']],
     'any one of several' => [new Restriction(['ann'], ['nurse'], ['cardiology']), ['cy', [], ['cardiology']], ['bob']],
 ]);
 
@@ -178,7 +180,8 @@ it('refuses before asking for a password', function (): void {
     $response = restrictedGate($entry);
 
     expect($response->getStatusCode())->toBe(403)
-        ->and($response->getContent())->not->toContain('Password Required');
+        ->and($response->getContent())->not->toContain('Password Required')
+        ->and($response->headers->has('X-Statamic-Protected'))->toBeFalse();
 });
 
 it('requires every supplier that restricts an entry to admit the visitor', function (): void {
@@ -197,7 +200,10 @@ it('fails loudly when a tagged class is not a supplier', function (): void {
     restrictionActingAs(null);
 
     expect(fn () => app(EntryAccess::class)->canView($entry))
-        ->toThrow(LogicException::class, 'stdClass is tagged');
+        ->toThrow(
+            LogicException::class,
+            'stdClass is tagged aether-publishing.entry-restrictions and does not implement '.SuppliesEntryRestrictions::class
+        );
 });
 
 it('reports what is kept from the public', function (): void {
@@ -395,4 +401,42 @@ it('asks for its suppliers once per request', function (): void {
     app(EntryAccess::class)->isRestricted($entry);
 
     expect($resolved)->toBe(1);
+});
+
+it('takes a group answer that is only truthy', function (): void {
+    $user = Mockery::mock(User::class);
+    $user->shouldReceive('getAuthIdentifier')->andReturn('ann');
+    $user->shouldReceive('isInGroup')->andReturn(1);
+
+    expect(new Restriction(groups: ['cardiology'])->admits(mustBe(User::class, $user, 'the user double')))->toBeTrue();
+});
+
+it('lists each hidden entry once, under a text id', function (): void {
+    restrictedProbe('both', ['status_and_visibility' => 'private']);
+    restrictedProbe('42', ['status_and_visibility' => 'private']);
+    supplyRestrictions(['both' => new Restriction]);
+    restrictionActingAs(null);
+
+    expect(app(EntryAccess::class)->hiddenEntryIds())->toEqualCanonicalizing(['both', '42'])
+        ->each->toBeString();
+});
+
+it('looks a numbered entry up by its id as text', function (): void {
+    $entry = Mockery::mock(Entry::class);
+    EntryFacade::shouldReceive('find')->withArgs(fn (mixed $id): bool => $id === '42')->once()->andReturn($entry);
+    app()->instance(EntryAccess::class, Mockery::mock(EntryAccess::class)->shouldReceive('canView')->andReturn(true)->getMock());
+
+    $tag = new CanViewEntry;
+    $tag->setContext([]);
+    $tag->setParameters(['id' => 42]);
+
+    expect($tag->index())->toBeTrue();
+});
+
+it('answers no for an id that is not a single value', function (): void {
+    $tag = new CanViewEntry;
+    $tag->setContext([]);
+    $tag->setParameters(['id' => ['mine']]);
+
+    expect($tag->index())->toBeFalse();
 });

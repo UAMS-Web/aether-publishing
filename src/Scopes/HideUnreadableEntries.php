@@ -41,13 +41,11 @@ class HideUnreadableEntries extends Scope
 
         $hidden = $this->entryAccess->hiddenEntryIds();
 
-        if ($hidden === []) {
-            return;
-        }
-
         $query->whereNotIn('id', $hidden);
 
-        // A search run with `supplement_data="false"` has results with a reference and no id
+        // A search run with `supplement_data="false"` has results with a reference and no id.
+        // On the file driver an entry query has no `reference`, so filtering it there changes nothing.
+        // @pest-mutate-ignore: InstanceOfToTrue
         if ($query instanceof SearchQueryBuilder) {
             $query->whereNotIn('reference', array_map(fn (string $id): string => 'entry::'.$id, $hidden));
         }
