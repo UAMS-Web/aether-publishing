@@ -26,7 +26,7 @@ use UAMSWeb\Aether\Shared\Entries\PasswordVerifier;
  *
  * Enforces two `uamsweb_common_status` behaviors on the front end:
  *
- *   - **`private`**: an entry that is live (`published`) but restricted to
+ *   - **`editors_only`**: an entry that is live (`published`) but restricted to
  *     privileged users; it 404s for guests and users without edit rights on its
  *     collection, so it never leaks to the public while staying reachable for
  *     admins/editors.
@@ -59,7 +59,7 @@ use UAMSWeb\Aether\Shared\Entries\PasswordVerifier;
 class ProtectEntry
 {
     /**
-     * Request attribute set when the entry let through is `private`.
+     * Request attribute set when the entry let through is editors-only.
      */
     public const string PRIVATE_ATTRIBUTE = 'uams.protect_entry.private';
 
@@ -137,7 +137,7 @@ class ProtectEntry
         // An editors-only entry is live but restricted: hide it (404) from anyone who
         // cannot publish its collection, while leaving it reachable for
         // admins/editors. `value()` (not `get()`) so a secondary-site localization
-        // resolves the origin's value: the status field is `localizable: false`,
+        // resolves the origin's value: the `editors_only` field is `localizable: false`,
         // so a localization has no own copy and `get()` would return null and leak.
         if (
             $entry instanceof Entry
