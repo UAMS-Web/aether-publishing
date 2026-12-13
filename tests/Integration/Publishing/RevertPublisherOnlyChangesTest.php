@@ -179,3 +179,14 @@ it("removes a localization's own switch that would lift its origin's restriction
 
     expect($localization->has('editors_only'))->toBeFalse();
 });
+
+it('leaves the switch alone on an entry that was not restricted', function (): void {
+    $entry = scheduleStoredEntry('never-restricted');
+    scheduleActingAs();
+
+    $entry->set('editors_only', false);
+    $entry->save();
+
+    expect($entry->has('editors_only'))->toBeTrue()
+        ->and($entry->get('editors_only'))->toBeFalse();
+});
