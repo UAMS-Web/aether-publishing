@@ -1,4 +1,4 @@
-The statuses, fields, settings, permissions and log messages of the publishing workflow.
+The statuses, fields, settings, permissions and log messages of the publishing workflow, and what the access gate does.
 
 ## Statuses
 
