@@ -413,7 +413,15 @@ it('takes a group answer that is only truthy', function (): void {
 
 it('lists each hidden entry once, under a text id', function (): void {
     restrictedProbe('both', ['status_and_visibility' => 'private']);
-    restrictedProbe('42', ['status_and_visibility' => 'private']);
+    // Numbered, as some entry drivers number theirs
+    /** @var Entry $numbered */
+    $numbered = EntryFacade::make();
+    $numbered->collection('restricted_probe');
+    $numbered->id(42);
+    $numbered->slug('numbered');
+    $numbered->locale('default');
+    $numbered->data(['title' => 'Numbered', 'status_and_visibility' => 'private']);
+    $numbered->saveQuietly();
     supplyRestrictions(['both' => new Restriction]);
     restrictionActingAs(null);
 
@@ -439,4 +447,17 @@ it('answers no for an id that is not a single value', function (): void {
     $tag->setParameters(['id' => ['mine']]);
 
     expect($tag->index())->toBeFalse();
+});
+
+it('leaves a page with no entry behind it alone', function (): void {
+    $route = Mockery::mock(Route::class);
+    $route->shouldReceive('parameter')->with('entry')->andReturn(null);
+    $request = Request::create('http://localhost/probe');
+    $request->setRouteResolver(fn () => $route);
+
+    $response = app(ProtectEntry::class)->handle($request, fn (): Response => response('PAGE'));
+
+    expect($response->getContent())->toBe('PAGE')
+        ->and($response->headers->has('X-Statamic-Private'))->toBeFalse()
+        ->and($request->attributes->get(ProtectEntry::PRIVATE_ATTRIBUTE))->not->toBeTrue();
 });
