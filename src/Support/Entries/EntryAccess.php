@@ -101,12 +101,15 @@ class EntryAccess
      */
     public function hiddenEntryIds(): array
     {
-        // `value()` lookups resolve a localization's inherited status
+        // `value()` lookups resolve a localization's inherited switch
         $candidates = [];
 
         /** @var Builder $query */
         $query = EntryFacade::query();
         // Narrows what is read. Every candidate is checked again below, so without it only the time differs.
+        // @pest-mutate-ignore: RemoveMethodCall
+        $query->whereNotNull('editors_only');
+        // A hand-written `'true'` or `'yes'` restricts too, so this excludes `false` alone
         // @pest-mutate-ignore: RemoveMethodCall
         $query->where('editors_only', '!=', false);
 
