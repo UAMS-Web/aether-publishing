@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace UAMSWeb\Aether\Publishing\Scopes;
+
+use Statamic\Query\Scopes\Scope;
+use UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess;
+
+/**
+ * The `hide_unreadable_entries` query scope: drop the `private` and restricted
+ * entries the current visitor may not read, before the listing paginates.
+ */
+class HideUnreadableEntries extends Scope
+{
+    /**
+     * The handle a listing passes as `query_scope`.
+     *
+     * @var string
+     */
+    protected static $handle = 'hide_unreadable_entries';
+
+    /**
+     * Create the scope.
+     */
+    public function __construct(private readonly EntryAccess $entryAccess) {}
+
+    /**
+     * Drop the hidden entries from the query.
+     *
+     * @param  mixed  $query  The entry or search query builder
+     * @param  mixed  $values  The tag parameters, unused
+     */
+    public function apply($query, $values): void
+    {
+        // Every entry and search builder has it, the database driver's included
+        if (! \is_object($query) || ! method_exists($query, 'whereNotIn')) {
+            return;
+        }
+
+        $hidden = $this->entryAccess->hiddenEntryIds();
+
+        if ($hidden !== []) {
+            $query->whereNotIn('id', $hidden);
+        }
+    }
+}

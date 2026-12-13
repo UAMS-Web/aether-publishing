@@ -9,6 +9,7 @@ A Statamic add-on that holds the publishing workflow and the entry access gate, 
 
 - The entry access gate: a `private` entry answers 404 to anyone who may not publish its collection, and a `password_protected` one asks for its password. Neither is stored by Statamic's static cache.
 - The `{{ can_view_private_entry }}` tag, for navigation that hides what a visitor cannot open.
+- Restrictions by user, role and group, supplied by another package, with the `{{ can_view_entry }}` tag and the `hide_unreadable_entries` query scope. See the [reference](https://github.com/UAMS-Web/aether-publishing/wiki/Reference#restricted-entries).
 
 Handles, field names and what the workflow and the gate do are unchanged from the site.
 

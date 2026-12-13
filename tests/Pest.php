@@ -22,4 +22,7 @@ require_once __DIR__.'/Support/TypeNarrowing.php';
 // The doubles the access gate's test classes share
 require_once __DIR__.'/Support/ProtectEntryDoubles.php';
 
+// A restriction supplier and the users it admits or refuses
+require_once __DIR__.'/Support/FakeEntryRestrictions.php';
+
 pest()->extend(StacheIsolatedTestCase::class)->in('Integration');
