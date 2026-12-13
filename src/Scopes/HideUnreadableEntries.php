@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\Publishing\Scopes;
 
 use Statamic\Query\Scopes\Scope;
+use Statamic\Search\QueryBuilder as SearchQueryBuilder;
 use UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess;
 
 /**
@@ -40,8 +41,15 @@ class HideUnreadableEntries extends Scope
 
         $hidden = $this->entryAccess->hiddenEntryIds();
 
-        if ($hidden !== []) {
-            $query->whereNotIn('id', $hidden);
+        if ($hidden === []) {
+            return;
+        }
+
+        $query->whereNotIn('id', $hidden);
+
+        // A search run with `supplement_data="false"` has results with a reference and no id
+        if ($query instanceof SearchQueryBuilder) {
+            $query->whereNotIn('reference', array_map(fn (string $id): string => 'entry::'.$id, $hidden));
         }
     }
 }

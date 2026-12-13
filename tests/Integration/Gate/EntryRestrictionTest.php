@@ -17,7 +17,11 @@ use Statamic\Facades\Search;
 use Statamic\Query\Builder;
 use Statamic\Query\Scopes\Scope;
 use Statamic\Search\Index;
+use Statamic\Search\PlainResult;
+use Statamic\Search\QueryBuilder;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use UAMSWeb\Aether\Publishing\Contracts\SuppliesEntryRestrictions;
+use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
 use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
 use UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess;
 use UAMSWeb\Aether\Publishing\Support\Entries\Restriction;
@@ -248,6 +252,12 @@ function restrictedIds(mixed $results): array
     $ids = [];
 
     foreach (mustBe(Illuminate\Support\Collection::class, $results, 'the results') as $result) {
+        if ($result instanceof PlainResult) {
+            $ids[] = str_replace('entry::', '', mustBeString($result->getQueryableValue('reference'), 'its reference'));
+
+            continue;
+        }
+
         $item = $result instanceof Result ? $result->getSearchable() : $result;
         $ids[] = mustBeString(mustBe(Entry::class, $item, 'a listed entry')->id(), 'its id');
     }
@@ -274,7 +284,7 @@ it('drops unreadable entries from a listing', function (): void {
     expect(restrictedIds($query->get()))->toBe(['mine', 'open']);
 });
 
-it('drops unreadable entries from search results', function (): void {
+it('drops unreadable entries from search results', function (bool $supplemented): void {
     restrictedListing();
     config([
         'statamic.search.drivers.local.path' => $this->fakeStacheDirectory.'/search',
@@ -283,11 +293,13 @@ it('drops unreadable entries from search results', function (): void {
     $index = mustBe(Index::class, Search::index('probe'), 'the index');
     $index->update();
 
-    $query = mustBe(Builder::class, $index->search('Probe'), 'the search query');
+    $query = mustBe(QueryBuilder::class, $index->search('Probe'), 'the search query');
+    $query->withData($supplemented);
+
     hideUnreadableScope()->apply($query, []);
 
     expect(restrictedIds($query->get()))->toBe(['mine', 'open']);
-});
+})->with(['with entry data' => true, 'without entry data' => false]);
 
 it('leaves a listing with nothing hidden as it was', function (): void {
     restrictedProbe('open');
@@ -322,3 +334,66 @@ it('tells a template whether the visitor may read an entry', function (mixed $id
     'no such entry' => ['missing', false],
     'no id' => [null, false],
 ]);
+
+/**
+ * The headers on a page rendered by a callback, as the static cache sees them.
+ */
+function restrictedPageHeaders(Closure $render): ResponseHeaderBag
+{
+    $request = Request::create('http://localhost/listing');
+    app()->instance('request', $request);
+
+    return (new MarkProtectedEntryUncacheable)->handle($request, function () use ($render): Response {
+        $render();
+
+        return response('LISTING');
+    })->headers;
+}
+
+it('keeps a listing that shows a restricted entry to someone out of the static cache', function (string $id, array $permissions, bool $super): void {
+    /** @var list<string> $permissions */
+    restrictedProbe('mine');
+    restrictedProbe('private', ['status_and_visibility' => 'private']);
+    supplyRestrictions(['mine' => new Restriction(users: ['ann'])]);
+    restrictionActingAs('ann', permissions: $permissions, super: $super);
+
+    $headers = restrictedPageHeaders(fn () => app(EntryAccess::class)->canView(mustBe(Entry::class, EntryFacade::find($id), 'the entry')));
+
+    expect($headers->get('X-Statamic-Uncacheable'))->toBe('true');
+})->with([
+    'a restriction admits them' => ['mine', [], false],
+    'a publisher and a private entry' => ['private', ['publish restricted_probe entries'], false],
+    'a super user and a private entry' => ['private', [], true],
+]);
+
+it("leaves a guest's listing, and an open entry's, to the static cache", function (?string $user, string $id): void {
+    restrictedProbe('open');
+    restrictedProbe('mine');
+    supplyRestrictions(['mine' => new Restriction(users: ['ann'])]);
+    restrictionActingAs($user);
+
+    $headers = restrictedPageHeaders(fn () => app(EntryAccess::class)->canView(mustBe(Entry::class, EntryFacade::find($id), 'the entry')));
+
+    expect($headers->has('X-Statamic-Uncacheable'))->toBeFalse();
+})->with([
+    'a guest and a restricted entry' => [null, 'mine'],
+    'a member and an open entry' => ['ann', 'open'],
+]);
+
+it('asks for its suppliers once per access rule', function (): void {
+    $entry = restrictedProbe('open');
+    $resolved = 0;
+    app()->bind('test.counted', function () use (&$resolved): SuppliesEntryRestrictions {
+        $resolved++;
+
+        return new FakeEntryRestrictions([]);
+    });
+    app()->tag(['test.counted'], SuppliesEntryRestrictions::TAG);
+
+    $access = app(EntryAccess::class);
+
+    $access->isRestricted($entry);
+    $access->isRestricted($entry);
+
+    expect($resolved)->toBe(1);
+});

@@ -347,6 +347,7 @@ nicename
 nightwatch
 nikic
 noamp
+nocache
 NOCDATA
 NODEFDTD
 NOERROR
@@ -594,6 +595,7 @@ uasys
 ueberdosis
 ugrep
 Ultracode
+uncacheable
 uncast
 uncompilable
 uncomputed

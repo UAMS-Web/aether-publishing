@@ -85,6 +85,8 @@ The gate covers an entry's own page. Each place that lists entries has to leave 
 | A search suggestion filter or other PHP | `EntryAccess::canView($entry)` |
 | A sitemap or feed, which every visitor reads | `EntryAccess::isRestricted($entry)`, and leave those out |
 
+With Statamic's static caching on, a page that offers a `private` or restricted entry to someone who may read it is not stored. A guest's page is stored, and a signed-in visitor can be served that stored copy, so put a listing or menu that should differ for them inside `{{ nocache }}`.
+
 `EntryAccess` is `UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess`. The REST and GraphQL APIs do not apply it. A full static cache is served by the web server without the gate, so a package that restricts an entry invalidates the pages already cached for it.
 
 ## Permissions

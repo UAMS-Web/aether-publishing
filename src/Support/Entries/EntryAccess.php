@@ -11,6 +11,7 @@ use Statamic\Facades\Entry as EntryFacade;
 use Statamic\Facades\User as UserFacade;
 use Statamic\Query\Builder;
 use UAMSWeb\Aether\Publishing\Contracts\SuppliesEntryRestrictions;
+use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
 
 /**
  * Whether the current visitor may read an entry: its `private` status and the
@@ -22,6 +23,13 @@ use UAMSWeb\Aether\Publishing\Contracts\SuppliesEntryRestrictions;
  */
 class EntryAccess
 {
+    /**
+     * The tagged suppliers, resolved once: a listing asks about every restricted entry.
+     *
+     * @var list<SuppliesEntryRestrictions>|null
+     */
+    private ?array $suppliers = null;
+
     /**
      * Create the access rule.
      */
@@ -74,10 +82,16 @@ class EntryAccess
 
         $user = UserFacade::current();
 
-        return array_find(
+        $refusal = array_find(
             $restrictions,
             fn (Restriction $restriction): bool => ! $user instanceof User || ! $restriction->admits($user)
         );
+
+        if (! $refusal instanceof Restriction) {
+            MarkProtectedEntryUncacheable::varyByVisitor();
+        }
+
+        return $refusal;
     }
 
     /**
@@ -100,8 +114,9 @@ class EntryAccess
         foreach ($private as $entry) {
             $id = $entry->id();
 
-            if (\is_string($id)) {
-                $candidates[] = $id;
+            // Some entry drivers number their entries
+            if (is_scalar($id)) {
+                $candidates[] = (string) $id;
             }
         }
 
@@ -151,6 +166,10 @@ class EntryAccess
      */
     private function suppliers(): array
     {
+        if ($this->suppliers !== null) {
+            return $this->suppliers;
+        }
+
         $suppliers = [];
 
         foreach ($this->container->tagged(SuppliesEntryRestrictions::TAG) as $supplier) {
@@ -163,6 +182,6 @@ class EntryAccess
             $suppliers[] = $supplier;
         }
 
-        return $suppliers;
+        return $this->suppliers = $suppliers;
     }
 }
