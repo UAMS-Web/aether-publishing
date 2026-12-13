@@ -1,6 +1,6 @@
 {
     "name": "uams-web/aether-publishing",
-    "description": "The save-time publishing workflow for UAMS Statamic sites: keeps an entry's published status in step with its visibility field, applies scheduled publishing and gates private and password-protected entries.",
+    "description": "The save-time publishing workflow for UAMS Statamic sites: applies scheduled publishing and gates editors-only and password-protected entries.",
     "license": "MIT",
     "keywords": [
         "statamic",
@@ -34,7 +34,7 @@
     "extra": {
         "statamic": {
             "name": "Aether Publishing",
-            "description": "Keeps an entry's published status in step with its visibility field and publishes and unpublishes entries on a schedule, and gates private and password-protected entries."
+            "description": "Publishes and unpublishes entries on a schedule, and gates editors-only and password-protected entries."
         },
         "laravel": {
             "providers": [

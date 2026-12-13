@@ -172,7 +172,7 @@ it('passes a non-entry url through without gating', function (): void {
 });
 
 it('404s a private entry for a guest', function (): void {
-    $entry = protectEntryFakeEntry(protected: false, status: 'private');
+    $entry = protectEntryFakeEntry(protected: false, editorsOnly: true);
     $request = protectEntryRequestWithoutEntryParameter('http://localhost/secret-page');
 
     Data::shouldReceive('findByRequestUrl')->andReturn($entry);
@@ -183,7 +183,7 @@ it('404s a private entry for a guest', function (): void {
 });
 
 it('404s a private entry for a logged-in user without collection rights', function (): void {
-    $entry = protectEntryFakeEntry(protected: false, status: 'private', collectionHandle: 'posts');
+    $entry = protectEntryFakeEntry(protected: false, editorsOnly: true, collectionHandle: 'posts');
     $request = protectEntryRequestWithoutEntryParameter('http://localhost/secret-page');
 
     Data::shouldReceive('findByRequestUrl')->andReturn($entry);
@@ -194,7 +194,7 @@ it('404s a private entry for a logged-in user without collection rights', functi
 });
 
 it('serves a private entry to a super user', function (): void {
-    $entry = protectEntryFakeEntry(protected: false, status: 'private');
+    $entry = protectEntryFakeEntry(protected: false, editorsOnly: true);
     $request = protectEntryRequestWithoutEntryParameter('http://localhost/secret-page');
 
     Data::shouldReceive('findByRequestUrl')->andReturn($entry);
@@ -213,7 +213,7 @@ it('serves a private entry to a super user', function (): void {
 });
 
 it('serves a private entry to an editor who can publish the collection', function (): void {
-    $entry = protectEntryFakeEntry(protected: false, status: 'private', collectionHandle: 'posts');
+    $entry = protectEntryFakeEntry(protected: false, editorsOnly: true, collectionHandle: 'posts');
     $request = protectEntryRequestWithoutEntryParameter('http://localhost/secret-page');
 
     Data::shouldReceive('findByRequestUrl')->andReturn($entry);
@@ -232,7 +232,7 @@ it('serves a private entry to an editor who can publish the collection', functio
 it('404s a private entry for a contributor who can edit but not publish the collection', function (): void {
     // The `contributor` role holds view/edit (to author drafts) but no publish, so
     // it must not read others' private entries: private is admins/editors only (UAMS-Web/uams-statamic-archive#223).
-    $entry = protectEntryFakeEntry(protected: false, status: 'private', collectionHandle: 'posts');
+    $entry = protectEntryFakeEntry(protected: false, editorsOnly: true, collectionHandle: 'posts');
     $request = protectEntryRequestWithoutEntryParameter('http://localhost/secret-page');
 
     Data::shouldReceive('findByRequestUrl')->andReturn($entry);
@@ -270,7 +270,7 @@ it('uses the route entry parameter without the url fallback', function (): void 
 it('marks a private entry served to a privileged user as uncacheable', function (): void {
     // The static cache keys on the URL alone and runs before this middleware, so
     // an unmarked 200 for a super user would be stored and served to guests.
-    $entry = protectEntryFakeEntry(protected: false, status: 'private');
+    $entry = protectEntryFakeEntry(protected: false, editorsOnly: true);
     $request = protectEntryRequestWithoutEntryParameter('http://localhost/secret-page');
 
     Data::shouldReceive('findByRequestUrl')->andReturn($entry);
@@ -283,7 +283,7 @@ it('marks a private entry served to a privileged user as uncacheable', function 
 });
 
 it('leaves an unprotected entry response without the cache-skip headers', function (): void {
-    $entry = protectEntryFakeEntry(protected: false, status: 'published');
+    $entry = protectEntryFakeEntry(protected: false, editorsOnly: false);
     $request = protectEntryRequestWithoutEntryParameter('http://localhost/about');
 
     Data::shouldReceive('findByRequestUrl')->andReturn($entry);
@@ -295,7 +295,7 @@ it('leaves an unprotected entry response without the cache-skip headers', functi
 });
 
 it('carries the private header on the 404 so a half-measure cache cannot pin it', function (): void {
-    $entry = protectEntryFakeEntry(protected: false, status: 'private');
+    $entry = protectEntryFakeEntry(protected: false, editorsOnly: true);
     $request = protectEntryRequestWithoutEntryParameter('http://localhost/secret-page');
 
     Data::shouldReceive('findByRequestUrl')->andReturn($entry);
@@ -340,7 +340,7 @@ it('marks unlocked protected content as uncacheable', function (): void {
 });
 
 it('marks a private, password-protected entry with both headers once unlocked', function (): void {
-    $entry = protectEntryFakeEntry(protected: true, id: 'entry-both', status: 'private');
+    $entry = protectEntryFakeEntry(protected: true, id: 'entry-both', editorsOnly: true);
     $request = protectEntryRequestWithoutEntryParameter('http://localhost/secret-page');
 
     Data::shouldReceive('findByRequestUrl')->andReturn($entry);

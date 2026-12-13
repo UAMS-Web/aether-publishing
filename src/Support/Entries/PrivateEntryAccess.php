@@ -35,7 +35,8 @@ class PrivateEntryAccess
      */
     public function isPrivate(Entry $entry): bool
     {
-        return $entry->value('status_and_visibility') === 'private';
+        // Cast rather than compared, so a truthy value written by hand still restricts
+        return (bool) $entry->value('editors_only');
     }
 
     /**

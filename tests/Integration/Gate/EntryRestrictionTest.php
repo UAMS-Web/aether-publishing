@@ -208,7 +208,7 @@ it('fails loudly when a tagged class is not a supplier', function (): void {
 
 it('reports what is kept from the public', function (): void {
     $open = restrictedProbe('open');
-    $private = restrictedProbe('private', ['status_and_visibility' => 'private']);
+    $private = restrictedProbe('private', ['editors_only' => true]);
     $limited = restrictedProbe('limited');
     supplyRestrictions(['limited' => new Restriction]);
 
@@ -227,7 +227,7 @@ function restrictedListing(): void
     restrictedProbe('open');
     restrictedProbe('mine');
     restrictedProbe('theirs');
-    restrictedProbe('private', ['status_and_visibility' => 'private']);
+    restrictedProbe('private', ['editors_only' => true]);
     supplyRestrictions([
         'mine' => new Restriction(users: ['ann']),
         'theirs' => new Restriction(users: ['bob']),
@@ -359,7 +359,7 @@ function restrictedPageHeaders(Closure $render): ResponseHeaderBag
 it('keeps a listing that shows a restricted entry to someone out of the static cache', function (string $id, array $permissions, bool $super): void {
     /** @var list<string> $permissions */
     restrictedProbe('mine');
-    restrictedProbe('private', ['status_and_visibility' => 'private']);
+    restrictedProbe('private', ['editors_only' => true]);
     supplyRestrictions(['mine' => new Restriction(users: ['ann'])]);
     restrictionActingAs('ann', permissions: $permissions, super: $super);
 
@@ -412,7 +412,7 @@ it('takes a group answer that is only truthy', function (): void {
 });
 
 it('lists each hidden entry once, under a text id', function (): void {
-    restrictedProbe('both', ['status_and_visibility' => 'private']);
+    restrictedProbe('both', ['editors_only' => true]);
     // Numbered, as some entry drivers number theirs
     /** @var Entry $numbered */
     $numbered = EntryFacade::make();
@@ -420,7 +420,7 @@ it('lists each hidden entry once, under a text id', function (): void {
     $numbered->id(42);
     $numbered->slug('numbered');
     $numbered->locale('default');
-    $numbered->data(['title' => 'Numbered', 'status_and_visibility' => 'private']);
+    $numbered->data(['title' => 'Numbered', 'editors_only' => true]);
     $numbered->saveQuietly();
     supplyRestrictions(['both' => new Restriction]);
     restrictionActingAs(null);
