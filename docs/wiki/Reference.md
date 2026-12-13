@@ -12,8 +12,6 @@ The listener reads `status_and_visibility` when an entry saves.
 | `published` | Yes |
 | `private` | Yes |
 
-**Warning:** this add-on does not restrict who may view a `private` entry or a password-protected one. The host has to do that.
-
 An entry with no `status_and_visibility` value keeps its own published state.
 
 ## Rules applied on save
@@ -46,6 +44,21 @@ The add-on reads these by handle and ships no blueprint or fieldset.
 The older `PEOPLE_PUBLISHING_SCHEDULE_ENABLED` and `PEOPLE_PUBLISHING_SCHEDULE_CRON` are still read when the new names are not set.
 
 Publish the file to change it: `php artisan vendor:publish --tag=aether-publishing-config`.
+
+## Access gate
+
+Since v0.2.0. The gate runs on every route that carries the `statamic.web` middleware, which includes Statamic's front-end pages, ahead of the static cache middleware.
+
+| Entry | What a visitor gets |
+| --- | --- |
+| `status_and_visibility` is `private` | 404, unless the user is a super user or has `publish {collection} entries` |
+| `password_protected` is on | A password prompt; the unlock is kept in the session |
+
+The password is read from `visibility_password` and checked against its hash. The host hashes it when the entry saves; this add-on does not. Ten attempts a minute are allowed per address and entry, then the answer is `429`.
+
+The prompt is the view `password_prompt` when the host has one, and `aether-publishing::password_prompt` otherwise.
+
+`{{ can_view_private_entry :id="entry_id" }}` is true when the current user may view the `private` entry with that id.
 
 ## Permissions
 

@@ -28,6 +28,13 @@
             // `unaugmented` are the moved tests' own fixture slugs and wording.
             "filename": ["**/tests/Integration/Publishing/**", "**/tests/Feature/**", "**/tests/StacheIsolatedTestCase.php", "**/src/Listeners/**", "**/src/Jobs/**"],
             "words": ["Stache", "stache", "NICU", "nicu", "uamsweb", "unaugmented", "unpub"]
+        },
+        {
+            // Names that cannot be reworded (american-english-prose, first category) in the access gate
+            // and its tests: the class `MarkProtectedEntryUncacheable` and the word for what it does,
+            // Laravel's `assertDontSee`, Statamic's `Stache` and the fieldset handle `uamsweb_common_status`.
+            "filename": ["**/src/Http/**", "**/src/Tags/**", "**/src/ServiceProvider.php", "**/tests/Integration/Gate/**", "**/tests/Integration/ServiceProviderTest.php", "**/tests/Feature/**"],
+            "words": ["Uncacheable", "uncacheable", "Stache", "uamsweb", "Dont"]
         }
     ],
     // scripts/spell.mjs reads files with --dot so .github/ and .githooks/ are checked, which also makes

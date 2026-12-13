@@ -5,10 +5,16 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\Publishing;
 
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Foundation\Http\Kernel;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
 use Statamic\Events\EntrySaving;
+use Statamic\Http\Middleware\StacheLock;
 use Statamic\Providers\AddonServiceProvider;
 use Statamic\Statamic;
+use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
+use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
 use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
 use UAMSWeb\Aether\Publishing\Listeners\SyncEntryPublishedStatus;
 
@@ -16,9 +22,9 @@ use UAMSWeb\Aether\Publishing\Listeners\SyncEntryPublishedStatus;
  * Service provider for the add-on.
  *
  * The host application discovers it through `extra.laravel.providers` in
- * `composer.json`. It registers the publishing listener, schedules the job that
- * applies scheduled publishing, and merges and publishes the `scheduled_publishing`
- * configuration.
+ * `composer.json`. It registers the publishing listener and the entry access gate,
+ * schedules the job that applies scheduled publishing, and merges and publishes the
+ * `scheduled_publishing` configuration.
  */
 class ServiceProvider extends AddonServiceProvider
 {
@@ -70,6 +76,68 @@ class ServiceProvider extends AddonServiceProvider
         $this->publishes([
             __DIR__.'/../config/scheduled_publishing.php' => config_path('scheduled_publishing.php'),
         ], 'aether-publishing-config');
+
+        // Gate every frontend request
+        $this->bootAccessGate();
+    }
+
+    /**
+     * Put the entry access gate on the `statamic.web` group.
+     *
+     * The gate goes ahead of Statamic's own middleware, so it refuses or prompts before the
+     * static cache could serve a stored copy, and after anything the host put at the front of
+     * the group, such as its redirects. `$middlewareGroups` can only append, which would put
+     * the gate behind the cache, so the group is rewritten here. The marker goes at the end,
+     * inside the cache, where it can set the headers the cache reads before it stores a page.
+     */
+    private function bootAccessGate(): void
+    {
+        $router = $this->app->make(Router::class);
+        $group = array_values(Arr::wrap($router->getMiddlewareGroups()['statamic.web'] ?? []));
+
+        // Leave a gate that is already in place where it is
+        // Equivalent: the group holds class names, so a loose match finds the same entries
+        // @pest-mutate-ignore: TrueToFalse
+        if (! \in_array(ProtectEntry::class, $group, true)) {
+            // Statamic's first middleware; without it the gate goes to the front
+            $position = array_search(StacheLock::class, $group, true);
+            array_splice($group, $position === false ? 0 : $position, 0, ProtectEntry::class);
+            $router->middlewareGroup('statamic.web', $group);
+        }
+
+        $router->pushMiddlewareToGroup('statamic.web', MarkProtectedEntryUncacheable::class);
+
+        // Resolving the kernel here would itself overwrite the router, so only an already
+        // resolved one, as in an HTTP request, is changed
+        if ($this->app->resolved(HttpKernel::class)) {
+            $this->keepGateThroughKernelSync($router, $this->app->make(HttpKernel::class));
+        }
+    }
+
+    /**
+     * Copy the router's groups into the HTTP kernel when the kernel owns `statamic.web`.
+     *
+     * A host that appends to the group in `bootstrap/app.php` makes the kernel own it, and any
+     * later change to a kernel group copies the kernel's groups over the router's. Without this
+     * the next such change would drop the gate, and a private entry would be served.
+     */
+    private function keepGateThroughKernelSync(Router $router, HttpKernel $kernel): void
+    {
+        if (! $kernel instanceof Kernel || ! \array_key_exists('statamic.web', $kernel->getMiddlewareGroups())) {
+            return;
+        }
+
+        // Read the router before either setter runs, because each one overwrites it
+        $routerGroups = $router->getMiddlewareGroups();
+        $priority = $router->middlewarePriority;
+        $groups = [];
+
+        foreach ($kernel->getMiddlewareGroups() as $name => $middleware) {
+            $groups[$name] = $routerGroups[$name] ?? $middleware;
+        }
+
+        $kernel->setMiddlewareGroups($groups);
+        $kernel->setMiddlewarePriority($priority);
     }
 
     /**
