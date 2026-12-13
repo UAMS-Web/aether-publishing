@@ -1,4 +1,4 @@
-Aether Publishing is a Statamic add-on that holds the save-time publishing workflow for UAMS sites. When an entry saves, it keeps the entry's published state in step with the `status_and_visibility` field, and it publishes and unpublishes entries on their scheduled dates.
+Aether Publishing is a Statamic add-on that holds the publishing workflow and the entry access gate for UAMS sites. When an entry saves, it keeps the entry's published state in step with the `status_and_visibility` field, and it publishes and unpublishes entries on their scheduled dates. On the front end, it keeps `private` entries from visitors and asks for the password of a password-protected one.
 
 This wiki holds the documentation: a walkthrough, a task guide, the reference, and troubleshooting. The [README](https://github.com/UAMS-Web/aether-publishing#readme) keeps an overview, the requirements and installation.
 
@@ -17,7 +17,7 @@ This wiki holds the documentation: a walkthrough, a task guide, the reference, a
 
 ## Reference
 
-- [Reference](Reference.md): statuses, fields, settings, permissions and log messages.
+- [Reference](Reference.md): statuses, fields, settings, the access gate, permissions and log messages.
 
 ## Project
 
