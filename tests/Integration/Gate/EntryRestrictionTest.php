@@ -380,7 +380,7 @@ it("leaves a guest's listing, and an open entry's, to the static cache", functio
     'a member and an open entry' => ['ann', 'open'],
 ]);
 
-it('asks for its suppliers once per access rule', function (): void {
+it('asks for its suppliers once per request', function (): void {
     $entry = restrictedProbe('open');
     $resolved = 0;
     app()->bind('test.counted', function () use (&$resolved): SuppliesEntryRestrictions {
@@ -390,10 +390,9 @@ it('asks for its suppliers once per access rule', function (): void {
     });
     app()->tag(['test.counted'], SuppliesEntryRestrictions::TAG);
 
-    $access = app(EntryAccess::class);
-
-    $access->isRestricted($entry);
-    $access->isRestricted($entry);
+    // Asked for twice, as a menu calling the tag for each of its items does
+    app(EntryAccess::class)->isRestricted($entry);
+    app(EntryAccess::class)->isRestricted($entry);
 
     expect($resolved)->toBe(1);
 });
