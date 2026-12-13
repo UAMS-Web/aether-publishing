@@ -769,3 +769,176 @@ it('schedules exactly the registered collections, once each', function (): void 
 
     expect(ApplyScheduledPublishing::collections())->toBe(['pages']);
 });
+
+it('publishes a localization again when its origin is published after a scheduled unpublish', function (): void {
+    $origin = scheduledPage('down-then-up', 'published', ['unpublish_at' => '2026-06-15 16:00']);
+    $localization = scheduledLocalization($origin, true);
+
+    (new ApplyScheduledPublishing)->handle();
+
+    $down = reloadScheduledEntry($localization);
+
+    expect($down->published())->toBeFalse()
+        ->and($down->get('status_and_visibility'))->toBeNull();
+
+    $due = reloadScheduledEntry($origin);
+    $due->set('publish_at', '2026-06-15 16:00');
+    $due->save();
+
+    (new ApplyScheduledPublishing)->handle();
+
+    $up = reloadScheduledEntry($localization);
+
+    expect($up->published())->toBeTrue()
+        ->and($up->get('status_and_visibility'))->toBeNull();
+});
+
+it('takes down the localizations of a published origin set to draft by hand', function (): void {
+    $origin = scheduledPage('drafted-by-hand', 'published');
+    $localization = scheduledLocalization($origin, true);
+
+    $edited = reloadScheduledEntry($origin);
+    $edited->set('status_and_visibility', 'draft');
+    $edited->save();
+
+    $down = reloadScheduledEntry($localization);
+
+    expect($down->published())->toBeFalse()
+        ->and($down->get('status_and_visibility'))->toBeNull();
+});
+
+it('takes down a localization that stores a live status of its own when its origin is unpublished', function (): void {
+    $origin = scheduledPage('own-status', 'published', ['unpublish_at' => '2026-06-15 16:00']);
+    $localization = scheduledLocalization($origin, true);
+    $localization->set('status_and_visibility', 'published');
+    $localization->saveQuietly();
+
+    (new ApplyScheduledPublishing)->handle();
+
+    expect(reloadScheduledEntry($localization)->published())->toBeFalse();
+});
+
+it('keeps a legacy localization live when its unpublished legacy origin is edited', function (): void {
+    // Neither entry stores a status, and only the localization is published
+    $origin = scheduledPage('legacy-origin', 'draft');
+    $origin->remove('status_and_visibility');
+    $origin->saveQuietly();
+
+    $localization = scheduledLocalization($origin, true);
+
+    // An unrelated edit, with the field's default filled in as the Control Panel does
+    $edited = reloadScheduledEntry($origin);
+    $edited->set('title', 'Fixed typo');
+    $edited->set('status_and_visibility', 'draft');
+    $edited->save();
+
+    expect(reloadScheduledEntry($localization)->published())->toBeTrue();
+
+    // And it stays live when it is saved by itself afterwards
+    reloadScheduledEntry($localization)->save();
+
+    expect(reloadScheduledEntry($localization)->published())->toBeTrue();
+});
+
+it('takes down a localization the unpublishing save of its origin would publish', function (): void {
+    $origin = scheduledPage('publishes-on-cascade', 'published', ['unpublish_at' => '2026-06-15 16:00']);
+    $localization = scheduledLocalization($origin, false);
+    $localization->set('status_and_visibility', 'published');
+    $localization->saveQuietly();
+
+    (new ApplyScheduledPublishing)->handle();
+
+    expect(reloadScheduledEntry($localization)->published())->toBeFalse();
+});
+
+it('counts a live localization that follows one that was not live', function (string $live): void {
+    /** @var list<array{message: string, context: array<string, mixed>}> $logged */
+    $logged = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged): void {
+        $logged[] = ['message' => $event->message, 'context' => $event->context];
+    });
+
+    $origin = scheduledPage('counted-order-'.$live, 'published', ['unpublish_at' => '2026-06-15 16:00']);
+
+    /** @var Statamic\Entries\Collection $collection */
+    $collection = $origin->collection();
+    $collection->sites(['default', 'health', 'health_nicu']);
+    $collection->save();
+
+    foreach (['health', 'health_nicu'] as $site) {
+        /** @var Statamic\Entries\Entry $localization */
+        $localization = $origin->makeLocalization($site);
+        $localization->published($site === $live);
+        $localization->saveQuietly();
+    }
+
+    (new ApplyScheduledPublishing)->handle();
+
+    $summary = collect($logged)->firstWhere('message', 'Applied scheduled publishing.');
+
+    expect($summary['context'] ?? null)->toMatchArray(['unpublished' => 2]);
+})->with([
+    'the second one live' => ['health_nicu'],
+    'the first one live' => ['health'],
+]);
+
+it('leaves an unpublished legacy entry unpublished when the draft default is filled in', function (): void {
+    $legacy = scheduledPage('legacy-draft', 'draft');
+    $legacy->remove('status_and_visibility');
+    $legacy->saveQuietly();
+
+    $edited = reloadScheduledEntry($legacy);
+    $edited->set('status_and_visibility', 'draft');
+    $edited->save();
+
+    expect(reloadScheduledEntry($legacy)->published())->toBeFalse();
+});
+
+it('keeps a legacy localization live when its unpublished origin stores an empty status', function (): void {
+    $origin = scheduledPage('empty-status', 'draft');
+    $origin->set('status_and_visibility', '');
+    $origin->saveQuietly();
+
+    $localization = scheduledLocalization($origin, true);
+
+    $edited = reloadScheduledEntry($origin);
+    $edited->set('status_and_visibility', 'draft');
+    $edited->save();
+
+    expect(reloadScheduledEntry($localization)->published())->toBeTrue();
+});
+
+it('takes down a live localization when its unpublished origin already stores draft', function (): void {
+    $origin = scheduledPage('stored-draft', 'draft');
+    $localization = scheduledLocalization($origin, true);
+
+    $edited = reloadScheduledEntry($origin);
+    $edited->set('title', 'Edited');
+    $edited->save();
+
+    expect(reloadScheduledEntry($localization)->published())->toBeFalse();
+});
+
+it('forgets that an origin was legacy once a later save of it finds a stored status', function (): void {
+    $origin = scheduledPage('no-longer-legacy', 'draft');
+    $origin->remove('status_and_visibility');
+    $origin->saveQuietly();
+
+    $localization = scheduledLocalization($origin, true);
+
+    $first = reloadScheduledEntry($origin);
+    $first->set('status_and_visibility', 'draft');
+    $first->save();
+
+    // Take back the status the first save left on the localization, so it follows the origin again
+    $following = reloadScheduledEntry($localization);
+    $following->remove('status_and_visibility');
+    $following->published(true);
+    $following->saveQuietly();
+
+    $second = reloadScheduledEntry($origin);
+    $second->set('title', 'Edited again');
+    $second->save();
+
+    expect(reloadScheduledEntry($localization)->published())->toBeFalse();
+});
