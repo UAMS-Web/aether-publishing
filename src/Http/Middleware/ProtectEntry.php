@@ -75,6 +75,8 @@ class ProtectEntry
     /**
      * How far up a localization's `origin` chain the password fields are looked for.
      */
+    // Equivalent: any bound past the deepest chain a host's sites allow reaches the same root
+    // @pest-mutate-ignore: DecrementInteger, IncrementInteger
     private const int MAX_ORIGIN_HOPS = 20;
 
     /**
