@@ -8,6 +8,7 @@ use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Collection;
 use Statamic\Entries\Entry;
 use Statamic\Facades\User as UserFacade;
+use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
 use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
 use UAMSWeb\Aether\Publishing\Tags\CanViewPrivateEntry;
 
@@ -63,6 +64,8 @@ class PrivateEntryAccess
         }
 
         if ($user->isSuper()) {
+            MarkProtectedEntryUncacheable::varyByVisitor();
+
             return true;
         }
 
@@ -74,7 +77,13 @@ class PrivateEntryAccess
 
         $handle = $collection->handle();
 
-        return \is_string($handle)
-            && $user->hasPermission('publish '.$handle.' entries');
+        if (! \is_string($handle) || ! $user->hasPermission('publish '.$handle.' entries')) {
+            return false;
+        }
+
+        // Whatever asked is about to show this visitor what others may not see
+        MarkProtectedEntryUncacheable::varyByVisitor();
+
+        return true;
     }
 }

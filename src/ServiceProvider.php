@@ -17,6 +17,7 @@ use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
 use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
 use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
 use UAMSWeb\Aether\Publishing\Listeners\SyncEntryPublishedStatus;
+use UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess;
 
 /**
  * Service provider for the add-on.
@@ -65,6 +66,9 @@ class ServiceProvider extends AddonServiceProvider
         ];
 
         $this->mergeConfigFrom(__DIR__.'/../config/scheduled_publishing.php', 'scheduled_publishing');
+
+        // One per request, so a menu that asks about many entries resolves the suppliers once
+        $this->app->scoped(EntryAccess::class);
     }
 
     /**

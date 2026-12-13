@@ -20,6 +20,23 @@ use Symfony\Component\HttpFoundation\Response;
 final class MarkProtectedEntryUncacheable
 {
     /**
+     * Request attribute set when the page showed something only some visitors may see.
+     */
+    public const string PER_VISITOR_ATTRIBUTE = 'uams.publishing.per_visitor';
+
+    /**
+     * Keep the page being rendered out of the static cache, because what it shows depends on who asked.
+     *
+     * The gate marks an entry's own page. This covers every other page that offers a
+     * `private` or restricted entry to someone who may read it, such as a listing or a
+     * menu: the cache keys on the URL alone and would serve that page to everyone.
+     */
+    public static function varyByVisitor(): void
+    {
+        request()->attributes->set(self::PER_VISITOR_ATTRIBUTE, true);
+    }
+
+    /**
      * Add the cache-skip headers for the gates the entry passed.
      *
      * @param  Request  $request  The incoming frontend request
@@ -36,6 +53,10 @@ final class MarkProtectedEntryUncacheable
 
         if ($request->attributes->get(ProtectEntry::PROTECTED_ATTRIBUTE) === true) {
             $response->headers->set('X-Statamic-Protected', 'true');
+        }
+
+        if ($request->attributes->get(self::PER_VISITOR_ATTRIBUTE) === true) {
+            $response->headers->set('X-Statamic-Uncacheable', 'true');
         }
 
         return $response;

@@ -60,6 +60,35 @@ The prompt is the view `password_prompt` when the host has one, and `aether-publ
 
 `{{ can_view_private_entry :id="entry_id" }}` is true when the current user may view the `private` entry with that id.
 
+## Restricted entries
+
+Since v0.3.0. Another package can restrict its entries to chosen users, roles and groups. A visitor matching any of the three, or with `publish {collection} entries`, reads the entry. Everyone else gets a `403` with the restriction's message and nothing of the entry, before any password prompt. A restriction with three empty lists admits only those who may publish. The page is never stored by the static cache.
+
+The refusal is the view `restricted_content` when the host has one, and `aether-publishing::restricted_content` otherwise. It receives `entry` and `message`.
+
+A package supplies restrictions by implementing `UAMSWeb\Aether\Publishing\Contracts\SuppliesEntryRestrictions` and tagging the class in its service provider:
+
+```php
+$this->app->tag([MyRestrictions::class], SuppliesEntryRestrictions::TAG);
+```
+
+`restrictionFor()` answers for one entry, and `restrictedEntryIds()` names every entry it restricts, so listings can drop them. Where more than one package restricts an entry, a visitor must be admitted by each.
+
+### Listings, search, navigation and sitemaps
+
+The gate covers an entry's own page. Each place that lists entries has to leave them out itself:
+
+| Where | What to use |
+| --- | --- |
+| Collection and search tags | `query_scope="hide_unreadable_entries"`, which drops `private` and restricted entries the visitor cannot read |
+| Navigation and other links | `{{ can_view_entry :id="entry_id" }}` |
+| A search suggestion filter or other PHP | `EntryAccess::canView($entry)` |
+| A sitemap or feed, which every visitor reads | `EntryAccess::isRestricted($entry)`, and leave those out |
+
+With Statamic's static caching on, a page that offers a `private` or restricted entry to someone who may read it is not stored. A guest's page is stored, and a signed-in visitor can be served that stored copy, so put a listing or menu that should differ for them inside `{{ nocache }}`. Do not put such a listing or menu inside a `{{ cache }}` block, `scope="user"` included: a stored fragment is replayed without asking who may read it, so the page it sits on can then be stored.
+
+`EntryAccess` is `UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess`. The REST and GraphQL APIs do not apply it. A full static cache is served by the web server without the gate, so a package that restricts an entry invalidates the pages already cached for it.
+
 ## Permissions
 
 `publish {collection} entries` is required to set a live status, to set or change `publish_at`, and to make any change to `unpublish_at`. Anyone who can edit the entry may clear `publish_at`. Super users always may.

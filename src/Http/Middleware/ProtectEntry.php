@@ -16,7 +16,9 @@ use Statamic\Facades\Data;
 use Statamic\StaticCaching\Middleware\Cache;
 use Statamic\Structures\Page;
 use Symfony\Component\HttpFoundation\Response;
+use UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess;
 use UAMSWeb\Aether\Publishing\Support\Entries\PrivateEntryAccess;
+use UAMSWeb\Aether\Publishing\Support\Entries\Restriction;
 use UAMSWeb\Aether\Shared\Entries\PasswordVerifier;
 
 /**
@@ -33,6 +35,11 @@ use UAMSWeb\Aether\Shared\Entries\PasswordVerifier;
  *     success in the session to avoid repeated prompts. Password submissions are
  *     throttled per client address and entry, so a password cannot be guessed
  *     by repeated posting.
+ *
+ * A third comes from other packages: an entry one of them restricts to chosen users,
+ * roles and groups answers 403 with the restriction's message and nothing of the
+ * entry, to anyone else who cannot publish its collection ({@see EntryAccess}). It
+ * is checked before the password, so a refused visitor is never prompted.
  *
  * Every response for a gated entry carries the header Statamic's static cache
  * reads ({@see Cache}): `X-Statamic-Private` for a `private` entry and
@@ -92,7 +99,11 @@ class ProtectEntry
         /**
          * The shared private-entry visibility rule (mirrored by the nav, UAMS-Web/uams-statamic-archive#1152)
          */
-        protected PrivateEntryAccess $privateEntryAccess
+        protected PrivateEntryAccess $privateEntryAccess,
+        /**
+         * The restrictions other packages supply, with the private rule
+         */
+        protected EntryAccess $entryAccess
     ) {}
 
     /**
@@ -128,18 +139,30 @@ class ProtectEntry
         // admins/editors. `value()` (not `get()`) so a secondary-site localization
         // resolves the origin's value: the status field is `localizable: false`,
         // so a localization has no own copy and `get()` would return null and leak.
+        if (
+            $entry instanceof Entry
+            && $this->privateEntryAccess->isPrivate($entry)
+            && ! $this->privateEntryAccess->canView($entry)
+        ) {
+            // The header keeps the half-measure cache, which stores 404s, from
+            // pinning this refusal at a URL an editor may open.
+            // The 404 page does not render the exception message, so its text is never sent.
+            // @pest-mutate-ignore: EmptyStringToNotEmpty
+            abort(404, '', ['X-Statamic-Private' => 'true']);
+        }
+
         $private = false;
 
-        if ($entry instanceof Entry && $this->privateEntryAccess->isPrivate($entry)) {
-            $private = true;
+        // An entry another package restricts is refused before its password is asked for
+        if ($entry instanceof Entry) {
+            $refusal = $this->entryAccess->refusal($entry);
 
-            if (! $this->privateEntryAccess->canView($entry)) {
-                // The header keeps the half-measure cache, which stores 404s, from
-                // pinning this refusal at a URL an editor may open.
-                // The 404 page does not render the exception message, so its text is never sent.
-                // @pest-mutate-ignore: EmptyStringToNotEmpty
-                abort(404, '', ['X-Statamic-Private' => 'true']);
+            if ($refusal instanceof Restriction) {
+                return $this->uncacheable($this->refuse($entry, $refusal), true, false);
             }
+
+            // A private or restricted entry let through is kept out of the static cache
+            $private = $this->entryAccess->isRestricted($entry);
         }
 
         // Check if the entry requires password protection (origin-fallback value,
@@ -279,6 +302,27 @@ class ProtectEntry
 
         // A host's own `password_prompt` view wins over the add-on's
         return response()->view(['password_prompt', 'aether-publishing::password_prompt'], $data);
+    }
+
+    /**
+     * Render the refusal of a restricted entry: the message, and nothing of the entry.
+     *
+     * A host's own `restricted_content` view wins over the add-on's.
+     *
+     * @param  Entry  $entry  The restricted entry, for a host's view
+     * @param  Restriction  $restriction  The restriction that refused the visitor
+     * @return HttpResponse The 403 response
+     */
+    protected function refuse(Entry $entry, Restriction $restriction): HttpResponse
+    {
+        return response()->view(
+            ['restricted_content', 'aether-publishing::restricted_content'],
+            [
+                'entry' => $entry,
+                'message' => $restriction->message !== '' ? $restriction->message : 'This content is restricted.',
+            ],
+            Response::HTTP_FORBIDDEN
+        );
     }
 
     /**
