@@ -56,7 +56,7 @@
     "require": {
         "php": "^8.4",
         "statamic/cms": "^6.35",
-        "uams-web/aether-shared": ">=0.13.0 <1.0"
+        "uams-web/aether-shared": "^0.14"
     },
     "require-dev": {
         "cweagans/composer-patches": "^2.0",
