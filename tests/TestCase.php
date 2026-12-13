@@ -74,6 +74,9 @@ abstract class TestCase extends AddonTestCase
         // Set an encryption key for the session
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
 
+        // Hash at bcrypt's cheapest cost, so the password tests do not spend the run hashing
+        $app['config']->set('hashing.bcrypt.rounds', 4);
+
         // Statamic registers the REST and GraphQL routes while booting, and only when
         // enabled, so they are enabled here; which resources they expose, and the Pro
         // edition they require, are read per request and left to each test.
