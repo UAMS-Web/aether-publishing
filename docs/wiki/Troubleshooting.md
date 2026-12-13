@@ -39,6 +39,6 @@ Ignored a stored schedule whose blueprint has no field for it.
 
 A localization stays unpublished after its origin is published again, or stays published after its origin is set to `draft`.
 
-**Cause:** the listener stores a status on the localization itself in these cases, so it stops reading the origin's. Tracked in [#29](https://github.com/UAMS-Web/aether-publishing/issues/29).
+**Cause:** the localization stores a `status_and_visibility` of its own, so it no longer reads the origin's. Unpublishing a localization with its own switch stores one, and so did a scheduled unpublish or a manual draft of the origin before v0.2.0.
 
-**Fix:** save the localization with the wanted state.
+**Fix:** remove `status_and_visibility` from the localization's data, then save its origin.

@@ -18,7 +18,7 @@ Some collections need entries to go live, or come down, at a time an editor choo
 - A due `publish_at` publishes an entry whose status is `draft` or `pending`.
 - A due `unpublish_at` unpublishes a published entry and sets its status to `draft`.
 - When both are due, the later one wins. At the same instant, the unpublish wins.
-- A scheduled publish or unpublish reaches the origin's localizations, with the limit in [Troubleshooting](Troubleshooting.md#a-localization-does-not-follow-its-origin).
+- A scheduled publish or unpublish reaches the origin's localizations.
 - Each time is removed from the entry once applied, so a schedule acts once.
 
 ## Reference
