@@ -16,7 +16,7 @@ use Statamic\Statamic;
 use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
 use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
 use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
-use UAMSWeb\Aether\Publishing\Listeners\RevertScheduleFromNonPublisher;
+use UAMSWeb\Aether\Publishing\Listeners\RevertPublisherOnlyChanges;
 use UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess;
 
 /**
@@ -62,7 +62,7 @@ class ServiceProvider extends AddonServiceProvider
     public function register(): void
     {
         $this->listen = [
-            EntrySaving::class => [RevertScheduleFromNonPublisher::class],
+            EntrySaving::class => [RevertPublisherOnlyChanges::class],
         ];
 
         $this->mergeConfigFrom(__DIR__.'/../config/scheduled_publishing.php', 'scheduled_publishing');

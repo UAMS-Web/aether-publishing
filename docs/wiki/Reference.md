@@ -2,7 +2,7 @@ The publishing switches, fields, settings, permissions and log messages of the p
 
 ## Published and Editors Only
 
-Since v0.4.0 an entry's state is two switches. **Published** is Statamic's own switch, and nothing here changes it on save. **Editors Only** (`editors_only`) limits a published entry to super users and those with `publish {collection} entries`. Statamic itself stops anyone without that permission from turning Published on in the Control Panel.
+Since v0.4.0 an entry's state is two switches. **Published** is Statamic's own switch, and nothing here changes it on save. **Editors Only** (`editors_only`) limits a published entry to super users and those with `publish {collection} entries`. Statamic itself stops anyone without that permission from turning Published on in the Control Panel, and this add-on puts back their turning Editors Only off.
 
 The `status_and_visibility` field of earlier releases is no longer read. An entry that stores `status_and_visibility: private` is public until it is converted to `editors_only: true`.
 
@@ -71,7 +71,7 @@ With Statamic's static caching on, a page that offers a `private` or restricted 
 
 ## Permissions
 
-`publish {collection} entries` is required to set or change `publish_at`, and to make any change to `unpublish_at`. Anyone who can edit the entry may clear `publish_at`. Super users always may.
+`publish {collection} entries` is required to turn `editors_only` off, to set or change `publish_at`, and to make any change to `unpublish_at`. Anyone who can edit the entry may clear `publish_at`. Super users always may.
 
 ## Log messages
 

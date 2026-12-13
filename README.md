@@ -4,7 +4,7 @@ A Statamic add-on that holds the publishing workflow and the entry access gate, 
 
 ## What it provides
 
-- `RevertScheduleFromNonPublisher`, which puts back a `publish_at` or `unpublish_at` change made by a user who cannot publish.
+- `RevertPublisherOnlyChanges`, which puts back a schedule change, or Editors Only being turned off, by a user who cannot publish.
 - `ApplyScheduledPublishing`, the job that publishes and unpublishes entries on their scheduled dates, and its `scheduled_publishing` configuration.
 
 - The entry access gate: an entry with `editors_only` on answers 404 to anyone who may not publish its collection, and a `password_protected` one asks for its password. Neither is stored by Statamic's static cache.

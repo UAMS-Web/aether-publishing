@@ -10,16 +10,17 @@ use Statamic\Events\EntrySaving;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry as EntryFacade;
 use Statamic\Facades\User as UserFacade;
-use UAMSWeb\Aether\Publishing\Listeners\RevertScheduleFromNonPublisher;
+use UAMSWeb\Aether\Publishing\Listeners\RevertPublisherOnlyChanges;
 
 /**
- * Who may set, change and clear `publish_at` and `unpublish_at` (UAMS-Web/uams-statamic-archive#2552).
+ * Who may set, change and clear `publish_at` and `unpublish_at` (UAMS-Web/uams-statamic-archive#2552),
+ * and who may turn `editors_only` off.
  *
- * @command  vendor/bin/pest tests/Integration/Publishing/RevertScheduleFromNonPublisherTest.php
+ * @command  vendor/bin/pest tests/Integration/Publishing/RevertPublisherOnlyChangesTest.php
  */
 uses(MockeryPHPUnitIntegration::class);
 
-covers(RevertScheduleFromNonPublisher::class);
+covers(RevertPublisherOnlyChanges::class);
 
 beforeEach(function (): void {
     // Record (don't serialize) queued EntrySaved listeners.
@@ -121,8 +122,60 @@ it('leaves a schedule on an entry with no collection to withhold permission by',
     $entry->shouldReceive('get')->with('publish_at')->andReturn('2026-06-01 09:00');
     $entry->shouldReceive('get')->with('unpublish_at')->andReturn(null);
     $entry->shouldReceive('getOriginal')->andReturn(null);
+    $entry->shouldReceive('origin')->andReturn(null);
+    $entry->shouldReceive('value')->with('editors_only')->andReturn(null);
     $entry->shouldReceive('collection')->andReturn(null);
     $entry->shouldNotReceive('remove', 'set');
 
-    (new RevertScheduleFromNonPublisher)->handle(new EntrySaving(mustBe(Entry::class, $entry, 'the entry double')));
+    (new RevertPublisherOnlyChanges)->handle(new EntrySaving(mustBe(Entry::class, $entry, 'the entry double')));
+});
+
+it('keeps editors_only on when someone who cannot publish turns it off', function (mixed $off): void {
+    $entry = scheduleStoredEntry('restricted', ['editors_only' => true]);
+    scheduleActingAs();
+
+    $entry->set('editors_only', $off);
+    $entry->save();
+
+    expect($entry->get('editors_only'))->toBeTrue();
+})->with(['off' => false, 'cleared' => null]);
+
+it('lets someone who cannot publish turn editors_only on', function (): void {
+    $entry = scheduleStoredEntry('hiding', ['editors_only' => false]);
+    scheduleActingAs();
+
+    $entry->set('editors_only', true);
+    $entry->save();
+
+    expect($entry->get('editors_only'))->toBeTrue();
+});
+
+it('lets a publisher turn editors_only off', function (): void {
+    $entry = scheduleStoredEntry('released', ['editors_only' => true]);
+    scheduleActingAs(['publish schedule_probe entries']);
+
+    $entry->set('editors_only', false);
+    $entry->save();
+
+    expect($entry->get('editors_only'))->toBeFalse();
+});
+
+it("removes a localization's own switch that would lift its origin's restriction", function (): void {
+    $origin = scheduleStoredEntry('localized', ['editors_only' => true]);
+
+    /** @var Statamic\Entries\Collection $collection */
+    $collection = $origin->collection();
+    $collection->sites(['default', 'health']);
+    $collection->save();
+
+    /** @var Entry $localization */
+    $localization = $origin->makeLocalization('health');
+    $localization->saveQuietly();
+    $localization->syncOriginal();
+    scheduleActingAs();
+
+    $localization->set('editors_only', false);
+    $localization->save();
+
+    expect($localization->has('editors_only'))->toBeFalse();
 });

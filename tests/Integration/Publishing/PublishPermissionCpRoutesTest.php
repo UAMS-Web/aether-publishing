@@ -37,6 +37,7 @@ beforeEach(function (): void {
     $blueprint = Blueprint::makeFromFields([
         'title' => ['type' => 'text'],
         'slug' => ['type' => 'slug'],
+        'editors_only' => ['type' => 'toggle'],
     ]);
     $blueprint->setHandle('cp_probe');
     $blueprint->setNamespace('collections.cp_probe');
@@ -100,3 +101,25 @@ it('leaves the switch of an existing entry as it was', function (bool $stored): 
     expect($found->get('title'))->toBe('After')
         ->and($found->published())->toBe($stored);
 })->with(['unpublished' => false, 'published' => true]);
+
+it('keeps a published editors-only entry restricted', function (): void {
+    /** @var Entry $entry */
+    $entry = EntryFacade::make();
+    $entry->collection('cp_probe');
+    $entry->id('internal');
+    $entry->slug('internal');
+    $entry->published(true);
+    $entry->data(['title' => 'Internal', 'editors_only' => true]);
+    $entry->saveQuietly();
+
+    $this->patchJson(mustBeString($entry->updateUrl(), 'the update address'), [
+        'title' => 'Internal',
+        'slug' => 'internal',
+        'editors_only' => false,
+    ])->assertSuccessful();
+
+    /** @var Entry $found */
+    $found = EntryFacade::find('internal');
+
+    expect($found->get('editors_only'))->toBeTrue();
+});

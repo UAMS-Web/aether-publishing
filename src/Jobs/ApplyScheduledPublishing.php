@@ -17,7 +17,7 @@ use Statamic\Fields\Field;
 use Statamic\Fields\Fieldtype;
 use Statamic\Stache\Query\EntryQueryBuilder;
 use Throwable;
-use UAMSWeb\Aether\Publishing\Listeners\RevertScheduleFromNonPublisher;
+use UAMSWeb\Aether\Publishing\Listeners\RevertPublisherOnlyChanges;
 use UAMSWeb\Aether\Publishing\ScheduledPublishingCollections;
 
 /**
@@ -39,7 +39,7 @@ use UAMSWeb\Aether\Publishing\ScheduledPublishingCollections;
  * per localization, so this job writes it on each: a scheduled publish that publishes the origin
  * publishes its localizations too, and a scheduled unpublish takes every one of them down.
  *
- * Every transition is logged, and {@see RevertScheduleFromNonPublisher} keeps only a schedule a
+ * Every transition is logged, and {@see RevertPublisherOnlyChanges} keeps only a schedule a
  * publisher set.
  *
  * Dispatched by the host's schedule.
@@ -161,6 +161,14 @@ final class ApplyScheduledPublishing implements ShouldQueue
 
         $action = $shouldPublish ? $this->publish($entry) : $this->unpublish($entry);
 
+        // An origin that was already live publishes nothing, so a localization taken down by
+        // hand stays down
+        $carry = ! $shouldPublish || $action !== null;
+
+        // The localizations are written first. The origin's save is what consumes the
+        // schedule, so a localization that cannot be saved is tried again on the next run
+        $moved = $carry ? $this->carryToLocalizations($entry, $shouldPublish) : [];
+
         // A full save, so caches and the search index hear about it
         $entry->save();
 
@@ -171,31 +179,39 @@ final class ApplyScheduledPublishing implements ShouldQueue
             $this->logTransition($entry, $action, $publishAt, $unpublishAt);
         }
 
-        // An origin that was already live publishes nothing, so a localization taken down by
-        // hand stays down
-        if ($shouldPublish && $action === null) {
-            return $actions;
-        }
-
-        /** @var Collection<int, Entry> $localizations */
-        $localizations = $entry->descendants();
-
-        foreach ($localizations as $localization) {
-            if (($localization->published() === true) === $shouldPublish) {
-                continue;
-            }
-
-            $localization->published($shouldPublish);
-            $localization->save();
-
-            // Localizations published with their origin are not counted
-            if (! $shouldPublish) {
+        // Localizations published with their origin are not counted or logged
+        if (! $shouldPublish) {
+            foreach ($moved as $localization) {
                 $actions[] = 'unpublished';
                 $this->logTransition($localization, 'unpublished', $publishAt, $unpublishAt, $entry);
             }
         }
 
         return $actions;
+    }
+
+    /**
+     * Set Published on every localization of an origin that does not already match.
+     *
+     * @return list<Entry> The localizations changed.
+     */
+    private function carryToLocalizations(Entry $origin, bool $published): array
+    {
+        /** @var Collection<int, Entry> $localizations */
+        $localizations = $origin->descendants();
+        $moved = [];
+
+        foreach ($localizations as $localization) {
+            if (($localization->published() === true) === $published) {
+                continue;
+            }
+
+            $localization->published($published);
+            $localization->save();
+            $moved[] = $localization;
+        }
+
+        return $moved;
     }
 
     /**

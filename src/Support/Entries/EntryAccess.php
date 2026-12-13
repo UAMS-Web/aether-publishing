@@ -108,7 +108,7 @@ class EntryAccess
         $query = EntryFacade::query();
         // Narrows what is read. Every candidate is checked again below, so without it only the time differs.
         // @pest-mutate-ignore: RemoveMethodCall
-        $query->where('editors_only', true);
+        $query->where('editors_only', '!=', false);
 
         /** @var iterable<Entry> $private */
         $private = $query->get();

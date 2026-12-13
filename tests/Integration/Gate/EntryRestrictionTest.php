@@ -461,3 +461,11 @@ it('leaves a page with no entry behind it alone', function (): void {
         ->and($response->headers->has('X-Statamic-Private'))->toBeFalse()
         ->and($request->attributes->get(ProtectEntry::PRIVATE_ATTRIBUTE))->not->toBeTrue();
 });
+
+it('keeps an editors-only value written by hand out of listings too', function (mixed $stored): void {
+    restrictedProbe('open', ['editors_only' => false]);
+    restrictedProbe('closed', ['editors_only' => $stored]);
+    restrictionActingAs(null);
+
+    expect(app(EntryAccess::class)->hiddenEntryIds())->toBe(['closed']);
+})->with(['the toggle' => true, 'the text true' => 'true', 'the text yes' => 'yes', 'one' => 1]);

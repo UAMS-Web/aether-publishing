@@ -17,7 +17,7 @@ use Statamic\StaticCaching\Middleware\Cache;
 use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
 use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
 use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
-use UAMSWeb\Aether\Publishing\Listeners\RevertScheduleFromNonPublisher;
+use UAMSWeb\Aether\Publishing\Listeners\RevertPublisherOnlyChanges;
 use UAMSWeb\Aether\Publishing\ServiceProvider;
 use UAMSWeb\Aether\Publishing\Tags\CanViewPrivateEntry;
 
@@ -70,7 +70,7 @@ it('registers the publishing listener on EntrySaving exactly once', function ():
     // Count the registered listeners that resolve to the publishing listener
     $count = count(array_filter(
         Arr::wrap(Events::getRawListeners()[EntrySaving::class] ?? []),
-        fn (mixed $listener): bool => $listener === RevertScheduleFromNonPublisher::class,
+        fn (mixed $listener): bool => $listener === RevertPublisherOnlyChanges::class,
     ));
 
     // Expect it registered, and not twice

@@ -788,3 +788,25 @@ it('counts a live localization that follows one that was not live', function (st
     'the second one live' => ['health_nicu'],
     'the first one live' => ['health'],
 ]);
+
+it('keeps the schedule when a localization cannot be taken down, and applies it next run', function (): void {
+    $origin = scheduledPage('retried', true, ['unpublish_at' => '2026-06-15 16:00']);
+    $localization = scheduledLocalization($origin, true);
+    $saves = new ArrayObject(['fail' => true]);
+
+    Event::listen(EntrySaving::class, function (EntrySaving $event) use ($localization, $saves): void {
+        if ($saves['fail'] === true && $event->entry instanceof Statamic\Entries\Entry && $event->entry->id() === $localization->id()) {
+            throw new RuntimeException('Simulated save failure');
+        }
+    });
+
+    (new ApplyScheduledPublishing)->handle();
+
+    expect(reloadScheduledEntry($origin)->get('unpublish_at'))->toBe('2026-06-15 16:00');
+
+    $saves['fail'] = false;
+    (new ApplyScheduledPublishing)->handle();
+
+    expect(reloadScheduledEntry($origin)->published())->toBeFalse()
+        ->and(reloadScheduledEntry($localization)->published())->toBeFalse();
+});

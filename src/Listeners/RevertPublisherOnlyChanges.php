@@ -12,23 +12,55 @@ use Statamic\Facades\User as UserFacade;
 use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
 
 /**
- * Puts back a `publish_at` / `unpublish_at` change made by a user who cannot publish
- * the entry's collection (UAMS-Web/uams-statamic-archive#2552).
+ * Puts back a change only someone who may publish the entry's collection can make:
+ * a `publish_at` / `unpublish_at` change (UAMS-Web/uams-statamic-archive#2552), and
+ * turning `editors_only` off.
  *
- * Statamic itself stops such a user from turning the Published switch on. A scheduled
- * publish is a deferred publish, and {@see ApplyScheduledPublishing} applies it with no
- * user, so the stored schedule has to be one a publisher set.
+ * Statamic itself stops anyone else from turning the Published switch on, but lets them
+ * save every other field. A scheduled publish is a deferred publish, applied by
+ * {@see ApplyScheduledPublishing} with no user, and turning `editors_only` off makes a
+ * published entry public at once.
  */
-class RevertScheduleFromNonPublisher
+class RevertPublisherOnlyChanges
 {
     /**
-     * Restore the schedule fields this save changed, when the user may not publish.
+     * Restore what this save changed and the user may not.
      */
     public function handle(EntrySaving $event): void
     {
         /** @var Entry $entry */
         $entry = $event->entry;
 
+        $this->revertSchedule($entry);
+        $this->revertLiftedRestriction($entry);
+    }
+
+    /**
+     * Put back `editors_only` where this save turns it off for someone who may not publish.
+     */
+    private function revertLiftedRestriction(Entry $entry): void
+    {
+        // A localization that stored no value of its own was reading its origin's
+        $original = $entry->getOriginal('editors_only');
+        $origin = $entry->origin();
+        $was = $original ?? ($origin instanceof Entry ? $origin->value('editors_only') : null);
+
+        if (! $was || $entry->value('editors_only') || $this->canPublish($entry)) {
+            return;
+        }
+
+        if ($original === null) {
+            $entry->remove('editors_only');
+        } else {
+            $entry->set('editors_only', $original);
+        }
+    }
+
+    /**
+     * Put back the schedule fields this save changed, when the user may not publish.
+     */
+    private function revertSchedule(Entry $entry): void
+    {
         // Collect the schedule fields this save changed. Compared directly rather than with
         // `isDirty()`, which reads a removed data key as unchanged (null against null).
         // An unchanged field put back is set to the value it already holds, and the keys
