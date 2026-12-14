@@ -55,7 +55,7 @@
     ],
     "require": {
         "php": "^8.4",
-        "statamic/cms": "^6.35",
+        "statamic/cms": "^6.43.2",
         "uams-web/aether-shared": "^0.14"
     },
     "require-dev": {

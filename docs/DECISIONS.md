@@ -85,3 +85,11 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Scheduling only the origin: localizations would stay live after a scheduled unpublish. A listener that copies every Published change to localizations: it would override a localization taken down by hand.
 
 **Companion.** `UAMS-Web/aether-shared#124`, `UAMS-Web/uams-statamic#2037`.
+
+## 2026-12-14: The `statamic/cms` floor is `^6.43.2` (#44)
+
+**Decision.** `composer.json` requires `statamic/cms` `^6.43.2`, and the README states the same minimum. The repository owner decided it for every repository.
+
+**Why.** `uams-web/patches-statamic-cms` pins an exact 6.43 release, and the version in use is on the 6.43 line or later, so the older releases the constraint allowed were not tested.
+
+**Rejected.** Keeping `^6.35`: it promises releases that nothing tests.
