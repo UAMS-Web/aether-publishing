@@ -25,6 +25,7 @@ The cases for what the script reads (UAMS-Web/uams-claude-skills#1149) stand in 
 the Windows code page the same way, at `subprocess.run()`.
 """
 import importlib.util
+import io
 import json
 import os
 import re
@@ -741,9 +742,25 @@ class GitHubReaderTest(unittest.TestCase):
         self.assertEqual(sum(1 for args in calls if "repos/UAMS-Web/example/pulls/12" in args), 1)
 
     def test_the_rest_reader_returns_none_for_a_number_that_is_not_a_pull_request(self):
-        reader = GEN.RestGitHub(REPO, lambda args: (1, '{"message":"Not Found"}'))
+        def runner(args):
+            if f"repos/{REPO}" in args:
+                return 0, REPO
+            return 1, '{"message":"Not Found","status":"404"}'
 
-        self.assertIsNone(reader.pull(99))
+        self.assertIsNone(GEN.RestGitHub(REPO, runner).pull(99))
+
+    def test_the_rest_reader_raises_when_the_repository_cannot_be_read(self):
+        reader = GEN.RestGitHub(REPO, lambda args: (1, '{"message":"Not Found","status":"404"}'))
+
+        with self.assertRaisesRegex(GEN.ReadError, "cannot be read"):
+            reader.pull(99)
+
+    def test_the_rest_reader_raises_on_a_failed_or_unreadable_response(self):
+        for answer in ((1, '{"message":"API rate limit exceeded","status":"403"}'), (1, ""), (0, ""),
+                       (0, "not json"), (0, '{"title": null}')):
+            with self.subTest(answer=answer):
+                with self.assertRaises(GEN.ReadError):
+                    GEN.RestGitHub(REPO, lambda args: answer).pull(12)
 
     def test_a_null_issue_type_is_none(self):
         reader = GEN.RestGitHub(REPO, lambda args: (0, json.dumps({"type": None, "labels": []})))
@@ -787,10 +804,13 @@ class GitHubReaderTest(unittest.TestCase):
         self.assertIsNone(reader.pull(13))
         self.assertEqual(len(calls), 1, "primed numbers are not queried again")
 
-    def test_the_graphql_reader_survives_a_response_that_is_not_json(self):
-        reader = GEN.GraphqlGitHub(REPO, lambda args: (1, "gh: GraphQL: API rate limit already exceeded"))
-
-        self.assertIsNone(reader.pull(12))
+    def test_the_graphql_reader_raises_on_a_response_that_holds_no_data(self):
+        for out in ("", "gh: GraphQL: API rate limit already exceeded", '{"errors":[{"type":"RATE_LIMITED"}]}',
+                    '{"data":{"repository":null},"errors":[{"type":"NOT_FOUND"}]}',
+                    '{"data":{"repository":{"p12":null}},"errors":[{"type":"FORBIDDEN"}]}'):
+            with self.subTest(out=out):
+                with self.assertRaises(GEN.ReadError):
+                    GEN.GraphqlGitHub(REPO, lambda args: (1, out)).pull(12)
 
 
 class DiffSignalsTest(unittest.TestCase):
@@ -955,6 +975,44 @@ class Utf8InputTest(unittest.TestCase):
 
         self.assertIn(f"- {self.TITLE} [`", self.body(log, FakeGitHub()))
         self.assertEqual(paths, [path])
+
+
+class FailedReadTest(unittest.TestCase):
+    """A read that fails ends the run instead of becoming notes (UAMS-Web/uams-claude-skills#1150)."""
+
+    def test_a_command_that_fails_raises(self):
+        with self.assertRaisesRegex(GEN.ReadError, "exited 3"):
+            GEN.sh([sys.executable, "-c", "raise SystemExit(3)"])
+
+    def test_output_that_is_not_utf8_raises(self):
+        with self.assertRaises(GEN.ReadError):
+            GEN.sh([sys.executable, "-c", "import sys; sys.stdout.buffer.write(bytes([0x90]))"])
+
+    def test_a_command_that_is_not_there_raises(self):
+        with self.assertRaises(GEN.ReadError):
+            GEN.sh(["gen-release-notes-no-such-command"])
+
+    def test_bytes_the_windows_code_page_cannot_map_are_read(self):
+        """U+2190 ends in the byte 0x90, which `cp1252` has no character for."""
+        text = "Point \u2190 back"
+        with self.assertRaises(UnicodeDecodeError):
+            text.encode("utf-8").decode("cp1252")
+
+        with mock.patch.object(GEN.subprocess, "run", run_under_cp1252):
+            self.assertEqual(GEN.sh(emit_utf8(text)), text)
+
+    def test_main_exits_non_zero_and_writes_no_notes_when_a_read_fails(self):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(GEN, "read_log", return_value=[("a" * 40, "Serve (#12)")]), \
+                mock.patch.object(GEN, "diff_signals", no_signals), \
+                mock.patch.dict(GEN.READERS, {"rest": lambda repo: GEN.RestGitHub(repo, lambda args: (1, ""))}), \
+                mock.patch.object(GEN.sys, "stdout", out), mock.patch.object(GEN.sys, "stderr", err):
+            with self.assertRaises(SystemExit) as raised:
+                GEN.main(["-", "HEAD", "--repo", REPO])
+
+        self.assertEqual(raised.exception.code, 1)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("gen_release_notes:", err.getvalue())
 
 
 class CollapseTest(unittest.TestCase):
