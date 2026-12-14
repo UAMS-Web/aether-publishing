@@ -309,6 +309,9 @@ closing issues. REST is the default because `gh`'s GraphQL path fails on an exha
 budget and is structurally unavailable in a Claude Code cloud session, while REST sits on its own
 quota: see [`github-api-budget`](../../rules/github-api-budget.md).
 
+A `git` or `gh` read that fails, or returns nothing readable, ends the run with exit 1 and writes no
+notes, so a lost response cannot list a pull request as a direct commit.
+
 Then review `body.md` before publishing it: the routing is a heuristic, and moving a bullet by
 hand is expected. Create or edit the release with it (below).
 
