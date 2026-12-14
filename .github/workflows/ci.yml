@@ -1,5 +1,7 @@
 name: CI
 
+# cspell:ignore shivammathur
+
 # This workflow calls the shared job chain in UAMS-Web/uams-ci-workflows and adds the jobs that
 # chain does not provide, plus the one job a ruleset requires, `CI`. The chain (Composer validate,
 # synced files, no-emoji, aggregate-needs, Pint, Rector, PHPStan, mutate-ignore, mutate, Pest) lives
@@ -64,7 +66,7 @@ permissions:
 jobs:
   # The shared chain. Its checks report as `checks / <job name> (<operating system>)`.
   checks:
-    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.28.2
+    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.29.1
     # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
     if: vars.RUN_REMOTE_CI != 'false'
     with:
