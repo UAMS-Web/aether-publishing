@@ -71,7 +71,7 @@ With Statamic's static caching on, a page that offers a `private` or restricted 
 
 ## Permissions
 
-A user may publish an entry where Statamic's own publish rule says so: with `publish {collection} entries`, or, where the blueprint has an `author` field and the user is not among the entry's authors, with `publish other authors {collection} entries`. Super users and holders of `configure collections` always may.
+Since v0.5.0. A user may publish an entry where Statamic's own publish rule says so: with `publish {collection} entries`, or, where the blueprint has an `author` field and the user is not among the entry's authors, with `publish other authors {collection} entries`. Super users and holders of `configure collections` always may.
 
 That is required to turn `editors_only` off, to set or change `publish_at`, and to make any change to `unpublish_at`, and it decides who reads a restricted entry. A save is judged by the authors the entry had before it. Anyone who can edit the entry may clear `publish_at`.
 
