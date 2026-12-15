@@ -38,6 +38,7 @@ ALRM
 amet
 ampcode
 amsweb
+analyse
 analyzability
 antispam
 apikey
@@ -112,6 +113,7 @@ CURLOPT
 Customizer
 cutline
 cutover
+cweagans
 dashicon
 dashicons
 dataless
@@ -380,6 +382,7 @@ ORCID
 orderedlist
 Organizationsite
 Packagist
+paratest
 PARSEHUGE
 passfail
 Passmore
@@ -396,6 +399,7 @@ pcre
 pecl
 perfile
 personname
+pestphp
 peststan
 pgrep
 phar
@@ -413,6 +417,7 @@ pingbacks
 pinnable
 pipefail
 PIPESTATUS
+pixelfear
 plainband
 ploc
 PMID
@@ -525,6 +530,7 @@ spreadsheetml
 sprintf
 sslverify
 SSTI
+Stache
 startswith
 Statamic
 stati
@@ -606,6 +612,7 @@ unfollowable
 ungated
 unibyte
 unioned
+uniqid
 Unkeyable
 unloadable
 unorderedlist
