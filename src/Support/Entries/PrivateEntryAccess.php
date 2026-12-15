@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Gate;
 use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Collection;
 use Statamic\Entries\Entry;
+use Statamic\Exceptions\BlueprintNotFoundException;
 use Statamic\Facades\User as UserFacade;
 use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
 use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
@@ -74,7 +75,21 @@ class PrivateEntryAccess
             return true;
         }
 
-        if (! $entry->collection() instanceof Collection || ! Gate::forUser($user)->allows('publish', $entry)) {
+        if (! $entry->collection() instanceof Collection) {
+            return false;
+        }
+
+        // The policy reads the entry's blueprint. An entry naming one that no longer exists is
+        // refused rather than letting the page that asked fail
+        try {
+            $mayPublish = Gate::forUser($user)->allows('publish', $entry);
+        } catch (BlueprintNotFoundException $blueprintNotFoundException) {
+            report($blueprintNotFoundException);
+
+            return false;
+        }
+
+        if (! $mayPublish) {
             return false;
         }
 

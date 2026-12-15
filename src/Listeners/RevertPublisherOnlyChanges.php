@@ -124,13 +124,13 @@ class RevertPublisherOnlyChanges
         }
 
         $stored = clone $entry;
-        $author = $entry->getOriginal('author');
 
-        // A localization that stored no author of its own goes on reading its origin's
-        if ($author === null) {
-            $stored->remove('author');
+        // A localization that stored no author of its own goes on reading its origin's, and one
+        // that stored an empty author has none, so the key's presence decides, not its value
+        if (array_key_exists('author', (array) $entry->getOriginal())) {
+            $stored->set('author', $entry->getOriginal('author'));
         } else {
-            $stored->set('author', $author);
+            $stored->remove('author');
         }
 
         return $stored;

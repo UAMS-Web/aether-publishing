@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Exceptions;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use Mockery\MockInterface;
 use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Collection;
 use Statamic\Entries\Entry;
+use Statamic\Exceptions\BlueprintNotFoundException;
 use Statamic\Facades\User as UserFacade;
 use Statamic\Fields\Blueprint;
 use UAMSWeb\Aether\Publishing\Support\Entries\PrivateEntryAccess;
@@ -140,4 +142,15 @@ it('allows a user who may configure collections, as the Control Panel does', fun
     privateEntryUser(privateEntryViewer(false, ['configure collections']));
 
     expect((new PrivateEntryAccess)->canView(privateEntryIn('news', ['someone-else'])))->toBeTrue();
+});
+
+it('refuses an entry that names a missing blueprint, and reports it', function (): void {
+    Exceptions::fake();
+    privateEntryUser(privateEntryViewer(false, ['publish news entries']));
+    $entry = Mockery::mock(Entry::class);
+    $entry->shouldReceive('collection')->andReturn(Mockery::mock(Collection::class));
+    $entry->shouldReceive('blueprint')->andThrow(new BlueprintNotFoundException('gone', 'collections/news'));
+
+    expect((new PrivateEntryAccess)->canView(mustBe(Entry::class, $entry, 'the entry double')))->toBeFalse();
+    Exceptions::assertReported(BlueprintNotFoundException::class);
 });

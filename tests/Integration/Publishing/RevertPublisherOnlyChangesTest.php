@@ -276,3 +276,36 @@ it('judges a new entry by the author it is created with', function (): void {
 
     expect($entry->get('publish_at'))->toBe('2026-06-01 09:00');
 });
+
+it("judges a localization with an emptied author as having none, not its origin's", function (): void {
+    $origin = scheduleAuthoredEntry('emptied', 'actor');
+
+    /** @var Statamic\Entries\Collection $collection */
+    $collection = $origin->collection();
+    $collection->sites(['default', 'health']);
+    $collection->save();
+
+    /** @var Entry $localization */
+    $localization = $origin->makeLocalization('health');
+    $localization->set('author', null);
+    $localization->saveQuietly();
+    $localization->syncOriginal();
+    scheduleActingAs(['publish schedule_probe entries']);
+
+    $localization->set('publish_at', '2026-06-01 09:00');
+    $localization->save();
+
+    expect($localization->has('publish_at'))->toBeFalse();
+});
+
+it('judges an entry stored with no author as having none, whatever this save names', function (): void {
+    scheduleAuthoredEntry('seed-unowned', 'actor');
+    $entry = scheduleStoredEntry('unowned', ['editors_only' => true]);
+    scheduleActingAs(['publish schedule_probe entries']);
+
+    $entry->set('author', 'actor');
+    $entry->set('editors_only', false);
+    $entry->save();
+
+    expect($entry->get('editors_only'))->toBeTrue();
+});
