@@ -31,7 +31,7 @@ Since v0.2.0. The gate runs on every route that carries the `statamic.web` middl
 
 | Entry | What a visitor gets |
 | --- | --- |
-| `editors_only` is on | 404, unless the user is a super user or has `publish {collection} entries` |
+| `editors_only` is on | 404, unless the user [may publish the entry](#permissions) |
 | `password_protected` is on | A password prompt; the unlock is kept in the session |
 
 The password is read from `visibility_password` and checked against its hash. The host hashes it when the entry saves; this add-on does not. Ten attempts a minute are allowed per address and entry, then the answer is `429`.
@@ -42,7 +42,7 @@ The prompt is the view `password_prompt` when the host has one, and `aether-publ
 
 ## Restricted entries
 
-Since v0.3.0. Another package can restrict its entries to chosen users, roles and groups. A visitor matching any of the three, or with `publish {collection} entries`, reads the entry. Everyone else gets a `403` with the restriction's message and nothing of the entry, before any password prompt. A restriction with three empty lists admits only those who may publish. The page is never stored by the static cache.
+Since v0.3.0. Another package can restrict its entries to chosen users, roles and groups. A visitor matching any of the three, or who [may publish the entry](#permissions), reads the entry. Everyone else gets a `403` with the restriction's message and nothing of the entry, before any password prompt. A restriction with three empty lists admits only those who may publish. The page is never stored by the static cache.
 
 The refusal is the view `restricted_content` when the host has one, and `aether-publishing::restricted_content` otherwise. It receives `entry` and `message`.
 
@@ -71,7 +71,9 @@ With Statamic's static caching on, a page that offers a `private` or restricted 
 
 ## Permissions
 
-`publish {collection} entries` is required to turn `editors_only` off, to set or change `publish_at`, and to make any change to `unpublish_at`. Anyone who can edit the entry may clear `publish_at`. Super users always may.
+A user may publish an entry where Statamic's own publish rule says so: with `publish {collection} entries`, or, where the blueprint has an `author` field and the user is not among the entry's authors, with `publish other authors {collection} entries`. Super users and holders of `configure collections` always may.
+
+That is required to turn `editors_only` off, to set or change `publish_at`, and to make any change to `unpublish_at`, and it decides who reads a restricted entry. A save is judged by the authors the entry had before it. Anyone who can edit the entry may clear `publish_at`.
 
 ## Log messages
 

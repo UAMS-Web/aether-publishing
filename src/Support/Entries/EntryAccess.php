@@ -17,7 +17,7 @@ use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
  * Whether the current visitor may read an entry: its Editors Only switch and the
  * restrictions other packages supply, in one answer.
  *
- * Those who may publish the entry's collection may always read it
+ * Those who may publish the entry may always read it
  * ({@see PrivateEntryAccess::canView()}). Anything that lists or links entries
  * asks here, so it agrees with what the access gate serves.
  */
