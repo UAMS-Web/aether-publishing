@@ -16,7 +16,7 @@ use UAMSWeb\Aether\Publishing\Support\Entries\PrivateEntryAccess;
  * editors-only entry with the given id (UAMS-Web/uams-statamic-archive#1152).
  *
  * The primary-nav templates exclude editors-only entries from the menu for the
- * public, but a super user or a user who can publish the entry's collection may
+ * public, but a super user or a user who can publish the entry may
  * both open the page and see it in the nav. This tag exposes that decision (the
  * shared {@see PrivateEntryAccess} rule the {@see ProtectEntry}
  * front-end gate uses) so the nav's `{{ unless }}` guard keeps the two consistent.

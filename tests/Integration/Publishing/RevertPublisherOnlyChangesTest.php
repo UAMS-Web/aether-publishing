@@ -7,6 +7,7 @@ use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Entry;
 use Statamic\Events\EntrySaving;
+use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry as EntryFacade;
 use Statamic\Facades\User as UserFacade;
@@ -40,6 +41,9 @@ function scheduleActingAs(array $permissions = [], bool $super = false): void
     $user->shouldReceive('id')->andReturn('actor');
     $user->shouldReceive('hasPermission')->andReturnUsing(fn (string $p): bool => in_array($p, $permissions, true));
     UserFacade::shouldReceive('current')->andReturn($user);
+
+    // Statamic's entry policy passes the current user back through the facade
+    UserFacade::shouldReceive('fromUser')->andReturnArg(0);
 }
 
 /**
@@ -189,4 +193,86 @@ it('leaves the switch alone on an entry that was not restricted', function (): v
 
     expect($entry->has('editors_only'))->toBeTrue()
         ->and($entry->get('editors_only'))->toBeFalse();
+});
+
+/**
+ * Persist an entry whose blueprint has an author field, written by the given user.
+ *
+ * @param  array<string, mixed>  $data
+ */
+function scheduleAuthoredEntry(string $slug, string $author, array $data = []): Entry
+{
+    $blueprint = Blueprint::makeFromFields(['author' => ['type' => 'users', 'max_items' => 1]]);
+    $blueprint->setHandle('schedule_probe');
+    $blueprint->setNamespace('collections.schedule_probe');
+    $blueprint->save();
+
+    return scheduleStoredEntry($slug, $data + ['author' => $author]);
+}
+
+it("puts back a schedule added to another author's entry by someone who may publish only their own", function (): void {
+    $entry = scheduleAuthoredEntry('theirs', 'someone-else');
+    scheduleActingAs(['publish schedule_probe entries']);
+
+    $entry->set('publish_at', '2026-06-01 09:00');
+    $entry->save();
+
+    expect($entry->has('publish_at'))->toBeFalse();
+});
+
+it("keeps another author's entry restricted when someone who may publish only their own lifts it", function (): void {
+    $entry = scheduleAuthoredEntry('theirs-restricted', 'someone-else', ['editors_only' => true]);
+    scheduleActingAs(['publish schedule_probe entries']);
+
+    $entry->set('editors_only', false);
+    $entry->save();
+
+    expect($entry->get('editors_only'))->toBeTrue();
+});
+
+it('judges by the stored author, so naming yourself in the same save changes nothing', function (): void {
+    $entry = scheduleAuthoredEntry('taken', 'someone-else', ['editors_only' => true]);
+    scheduleActingAs(['publish schedule_probe entries']);
+
+    $entry->set('author', 'actor');
+    $entry->set('editors_only', false);
+    $entry->save();
+
+    // The author change is Statamic's to allow; only the restriction comes back
+    expect($entry->get('editors_only'))->toBeTrue()
+        ->and($entry->get('author'))->toBe('actor');
+});
+
+it("lets someone who may publish other authors' entries schedule another author's", function (): void {
+    $entry = scheduleAuthoredEntry('delegated', 'someone-else');
+    scheduleActingAs(['publish other authors schedule_probe entries']);
+
+    $entry->set('publish_at', '2026-06-01 09:00');
+    $entry->save();
+
+    expect($entry->get('publish_at'))->toBe('2026-06-01 09:00');
+});
+
+it('lets an author who may publish their own entries schedule one', function (): void {
+    $entry = scheduleAuthoredEntry('mine', 'actor');
+    scheduleActingAs(['publish schedule_probe entries']);
+
+    $entry->set('publish_at', '2026-06-01 09:00');
+    $entry->save();
+
+    expect($entry->get('publish_at'))->toBe('2026-06-01 09:00');
+});
+
+it('judges a new entry by the author it is created with', function (): void {
+    scheduleAuthoredEntry('seed', 'actor');
+    scheduleActingAs(['publish schedule_probe entries']);
+
+    /** @var Entry $entry */
+    $entry = EntryFacade::make();
+    $entry->collection('schedule_probe');
+    $entry->slug('fresh');
+    $entry->data(['title' => 'Fresh', 'author' => 'actor', 'publish_at' => '2026-06-01 09:00']);
+    $entry->save();
+
+    expect($entry->get('publish_at'))->toBe('2026-06-01 09:00');
 });

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\Publishing\Support\Entries;
 
+use Illuminate\Support\Facades\Gate;
 use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Collection;
 use Statamic\Entries\Entry;
 use Statamic\Facades\User as UserFacade;
 use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
 use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
+use UAMSWeb\Aether\Publishing\Listeners\RevertPublisherOnlyChanges;
 use UAMSWeb\Aether\Publishing\Tags\CanViewPrivateEntry;
 
 /**
@@ -43,11 +45,13 @@ class PrivateEntryAccess
      * Whether the current user may view an editors-only entry.
      *
      * A super user always may; otherwise the user must be able to *publish* the
-     * entry's collection, the capability that separates an editor (who may see
-     * private content) from a lesser role such as `contributor`, which holds
-     * `view`/`edit` to author drafts but must not read others' editors-only entries
-     * (WordPress's `read_private_posts`). Guests, and a missing entry/collection,
-     * never may.
+     * entry, as Statamic's own policy decides it, the capability that separates an
+     * editor (who may see private content) from a lesser role such as `contributor`,
+     * which holds `view`/`edit` to author drafts but must not read others'
+     * editors-only entries (WordPress's `read_private_posts`). Another author's entry
+     * takes `publish other authors {collection} entries`, the same answer
+     * {@see RevertPublisherOnlyChanges} gives for changing it. Guests, and a missing
+     * entry/collection, never may.
      *
      * @param  Entry|null  $entry  The editors-only entry in question
      * @return bool Whether the current user is permitted to view it
@@ -70,15 +74,7 @@ class PrivateEntryAccess
             return true;
         }
 
-        $collection = $entry->collection();
-
-        if (! $collection instanceof Collection) {
-            return false;
-        }
-
-        $handle = $collection->handle();
-
-        if (! \is_string($handle) || ! $user->hasPermission('publish '.$handle.' entries')) {
+        if (! $entry->collection() instanceof Collection || ! Gate::forUser($user)->allows('publish', $entry)) {
             return false;
         }
 

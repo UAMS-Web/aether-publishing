@@ -60,6 +60,9 @@ function restrictionActingAs(?string $id, array $roles = [], array $groups = [],
     }
 
     UserFacade::shouldReceive('current')->andReturn(restrictionUser($id, $roles, $groups, $permissions, $super));
+
+    // Statamic's entry policy passes the current user back through the facade
+    UserFacade::shouldReceive('fromUser')->andReturnArg(0);
 }
 
 /**

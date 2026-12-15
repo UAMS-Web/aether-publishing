@@ -38,7 +38,7 @@ use UAMSWeb\Aether\Shared\Entries\PasswordVerifier;
  *
  * A third comes from other packages: an entry one of them restricts to chosen users,
  * roles and groups answers 403 with the restriction's message and nothing of the
- * entry, to anyone else who cannot publish its collection ({@see EntryAccess}). It
+ * entry, to anyone else who cannot publish it ({@see EntryAccess}). It
  * is checked before the password, so a refused visitor is never prompted.
  *
  * Every response for a gated entry carries the header Statamic's static cache
@@ -135,7 +135,7 @@ class ProtectEntry
         }
 
         // An editors-only entry is live but restricted: hide it (404) from anyone who
-        // cannot publish its collection, while leaving it reachable for
+        // cannot publish it, while leaving it reachable for
         // admins/editors. `value()` (not `get()`) so a secondary-site localization
         // resolves the origin's value: the `editors_only` field is `localizable: false`,
         // so a localization has no own copy and `get()` would return null and leak.

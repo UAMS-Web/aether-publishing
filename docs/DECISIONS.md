@@ -93,3 +93,11 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Why.** `uams-web/patches-statamic-cms` pins an exact 6.43 release, and the version in use is on the 6.43 line or later.
 
 **Rejected.** Keeping `^6.35`: CI tested 6.35.0 as the lowest allowed release, but none between it and the version in use, and no site runs those releases.
+
+## 2026-12-14: Who may publish an entry is Statamic's own answer, for writes and reads (#38)
+
+**Decision.** The listener that puts back a schedule or a lifted restriction, and the rule for who reads a restricted entry, both ask Statamic's `publish` ability for the entry. Another author's entry takes `publish other authors {collection} entries`. A save is judged by the authors the entry had before it.
+
+**Why.** A user who may publish only their own entries could otherwise schedule another author's entry or lift its restriction. Using the policy keeps one answer with the Control Panel, including its allowance for `configure collections`.
+
+**Rejected.** Narrowing only the writes: the gate would let a user read what they may not change the restriction on, and the two would disagree. Judging the authors after the save: naming oneself as author in the same request would pass.

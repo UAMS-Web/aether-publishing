@@ -11,7 +11,7 @@ Some collections need entries to go live, or come down, at a time an editor choo
 2. Add `publish_at`, `unpublish_at`, or both to the collection's blueprint as `date` fields with time enabled.
 3. Keep the collection undated, or without a `date_behavior` that holds entries back.
 4. To hold an entry back until `publish_at`, turn its Published switch off.
-5. Set the times and save. Only a user who may publish the collection can set or change them. Another user's change is put back, except that clearing `publish_at` is kept.
+5. Set the times and save. Only a user who [may publish the entry](Reference.md#permissions) can set or change them. Another user's change is put back, except that clearing `publish_at` is kept.
 
 ## What happens when a time passes
 

@@ -9,6 +9,7 @@ use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Collection;
 use Statamic\Entries\Entry;
 use Statamic\Facades\User as UserFacade;
+use Statamic\Fields\Blueprint;
 use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
 
 /**
@@ -52,6 +53,11 @@ function protectEntryFakeEntry(bool $protected, string|int|null $id = 'entry-1',
     $collection = Mockery::mock(Collection::class);
     $collection->shouldReceive('handle')->andReturn($collectionHandle);
     $entry->shouldReceive('collection')->andReturn($collection);
+    // What Statamic's entry policy reads: a blueprint with no author field
+    $entry->shouldReceive('collectionHandle')->andReturn($collectionHandle);
+    $blueprint = Mockery::mock(Blueprint::class);
+    $blueprint->shouldReceive('hasField')->with('author')->andReturn(false);
+    $entry->shouldReceive('blueprint')->andReturn($blueprint);
 
     return mustBe(Entry::class, $entry, 'the entry double');
 }
@@ -74,6 +80,9 @@ function protectEntryActingAs(?bool $super, array $permissions = []): void
     $user->shouldReceive('hasPermission')->andReturnUsing(fn (string $p): bool => in_array($p, $permissions, true));
 
     UserFacade::shouldReceive('current')->andReturn($user);
+
+    // Statamic's entry policy passes the current user back through the facade
+    UserFacade::shouldReceive('fromUser')->andReturnArg(0);
 }
 
 /**

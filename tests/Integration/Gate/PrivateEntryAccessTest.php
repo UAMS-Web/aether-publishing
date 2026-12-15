@@ -8,6 +8,7 @@ use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Collection;
 use Statamic\Entries\Entry;
 use Statamic\Facades\User as UserFacade;
+use Statamic\Fields\Blueprint;
 use UAMSWeb\Aether\Publishing\Support\Entries\PrivateEntryAccess;
 
 uses(MockeryPHPUnitIntegration::class);
@@ -28,6 +29,9 @@ covers(PrivateEntryAccess::class);
 function privateEntryUser(mixed $user): void
 {
     UserFacade::shouldReceive('current')->andReturn($user);
+
+    // Statamic's entry policy passes the current user back through the facade
+    UserFacade::shouldReceive('fromUser')->andReturnArg(0);
 }
 
 /**
@@ -40,6 +44,7 @@ function privateEntryViewer(bool $super, array $permissions = []): User
     /** @var User&MockInterface $user */
     $user = Mockery::mock(User::class);
     $user->shouldReceive('isSuper')->andReturn($super);
+    $user->shouldReceive('id')->andReturn('viewer');
     $user->shouldReceive('hasPermission')->andReturnUsing(
         fn (string $permission): bool => in_array($permission, $permissions, true)
     );
@@ -48,9 +53,12 @@ function privateEntryViewer(bool $super, array $permissions = []): User
 }
 
 /**
- * An entry double in a collection with the given handle, or in no collection.
+ * An entry double in a collection with the given handle, or in no collection. A list of
+ * author ids gives its blueprint an author field holding them.
+ *
+ * @param  ?list<string>  $authors
  */
-function privateEntryIn(mixed $handle): Entry
+function privateEntryIn(mixed $handle, ?array $authors = null): Entry
 {
     /** @var Entry&MockInterface $entry */
     $entry = Mockery::mock(Entry::class);
@@ -64,6 +72,12 @@ function privateEntryIn(mixed $handle): Entry
     $collection = Mockery::mock(Collection::class);
     $collection->shouldReceive('handle')->andReturn($handle);
     $entry->shouldReceive('collection')->andReturn($collection);
+    // What Statamic's entry policy reads
+    $entry->shouldReceive('collectionHandle')->andReturn($handle);
+    $blueprint = Mockery::mock(Blueprint::class);
+    $blueprint->shouldReceive('hasField')->with('author')->andReturn($authors !== null);
+    $entry->shouldReceive('blueprint')->andReturn($blueprint);
+    $entry->shouldReceive('authors')->andReturn(collect($authors));
 
     return $entry;
 }
@@ -104,13 +118,26 @@ it('denies a non-super user when the entry has no collection', function (): void
     expect((new PrivateEntryAccess)->canView(privateEntryIn(false)))->toBeFalse();
 });
 
-it('denies a collection whose handle is not a string', function (): void {
-    // hasPermission() is never consulted: `publish  entries` must not be checkable.
-    /** @var User&MockInterface $user */
-    $user = Mockery::mock(User::class);
-    $user->shouldReceive('isSuper')->andReturnFalse();
-    $user->shouldReceive('hasPermission')->never();
-    privateEntryUser($user);
+it("denies another author's entry to someone who may publish only their own", function (): void {
+    privateEntryUser(privateEntryViewer(false, ['publish news entries']));
 
-    expect((new PrivateEntryAccess)->canView(privateEntryIn(null)))->toBeFalse();
+    expect((new PrivateEntryAccess)->canView(privateEntryIn('news', ['someone-else'])))->toBeFalse();
+});
+
+it("allows another author's entry to someone who may publish other authors' entries", function (): void {
+    privateEntryUser(privateEntryViewer(false, ['publish other authors news entries']));
+
+    expect((new PrivateEntryAccess)->canView(privateEntryIn('news', ['someone-else'])))->toBeTrue();
+});
+
+it('allows an author who may publish their own entries', function (): void {
+    privateEntryUser(privateEntryViewer(false, ['publish news entries']));
+
+    expect((new PrivateEntryAccess)->canView(privateEntryIn('news', ['someone-else', 'viewer'])))->toBeTrue();
+});
+
+it('allows a user who may configure collections, as the Control Panel does', function (): void {
+    privateEntryUser(privateEntryViewer(false, ['configure collections']));
+
+    expect((new PrivateEntryAccess)->canView(privateEntryIn('news', ['someone-else'])))->toBeTrue();
 });

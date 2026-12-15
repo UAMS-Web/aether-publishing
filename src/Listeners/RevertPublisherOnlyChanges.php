@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\Publishing\Listeners;
 
+use Illuminate\Support\Facades\Gate;
 use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Collection;
 use Statamic\Entries\Entry;
@@ -12,7 +13,7 @@ use Statamic\Facades\User as UserFacade;
 use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
 
 /**
- * Puts back a change only someone who may publish the entry's collection can make:
+ * Puts back a change only someone who may publish the entry can make:
  * a `publish_at` / `unpublish_at` change (UAMS-Web/uams-statamic-archive#2552), and
  * turning `editors_only` off.
  *
@@ -93,32 +94,46 @@ class RevertPublisherOnlyChanges
     }
 
     /**
-     * Whether the current actor may publish the entry's collection.
+     * Whether the current actor may publish this entry, as Statamic's own policy decides it.
      *
-     * A user-less save (CLI / import / programmatic) and a super user always may;
-     * otherwise the user must hold `publish {collection} entries`.
+     * A user-less save (CLI / import / programmatic) always may. Otherwise the answer is
+     * Statamic's `publish` ability, so another author's entry takes
+     * `publish other authors {collection} entries`, and a super user or a holder of
+     * `configure collections` may.
      */
     private function canPublish(Entry $entry): bool
     {
         $user = UserFacade::current();
 
-        if (! $user instanceof User) {
+        if (! $user instanceof User || ! $entry->collection() instanceof Collection) {
             return true;
         }
 
-        if ($user->isSuper()) {
-            return true;
+        return Gate::forUser($user)->allows('publish', $this->withStoredAuthor($entry));
+    }
+
+    /**
+     * The entry with the author it was stored with, so a save cannot take another author's
+     * entry by naming the actor in the same request. A new entry has no stored author and is
+     * judged as it is.
+     */
+    private function withStoredAuthor(Entry $entry): Entry
+    {
+        if ($entry->getOriginal() === []) {
+            return $entry;
         }
 
-        $collection = $entry->collection();
+        $stored = clone $entry;
+        $author = $entry->getOriginal('author');
 
-        if (! $collection instanceof Collection) {
-            return true;
+        // A localization that stored no author of its own goes on reading its origin's
+        if ($author === null) {
+            $stored->remove('author');
+        } else {
+            $stored->set('author', $author);
         }
 
-        $handle = $collection->handle();
-
-        return ! \is_string($handle) || $user->hasPermission('publish '.$handle.' entries');
+        return $stored;
     }
 
     /**
