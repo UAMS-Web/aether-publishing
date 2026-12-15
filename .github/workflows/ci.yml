@@ -56,8 +56,8 @@ on:
     - cron: '17 6 * * *'
 
 # A new push to a pull request cancels that pull request's stale run, so a pull request keeps one
-# group. Every other run (a push to `main`, a manual or scheduled run) gets a group of its own,
-# keyed on the commit, so a later push never cancels it. GitHub keeps one running and one pending
+# group. Every other run (a push to `main`, a manual or scheduled run) is grouped by its commit,
+# so a later push never cancels it. GitHub keeps one running and one pending
 # run per group and cancels the pending one when another is queued, whatever `cancel-in-progress`
 # says, which would leave a commit on `main` with no run of the chain to tag.
 concurrency:
