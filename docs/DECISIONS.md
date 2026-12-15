@@ -10,7 +10,7 @@ See the [`design-decision-forks`](../.claude/rules/design-decision-forks.md) rul
 
 ## How to add an entry
 
-Oldest first, one entry per closed decision, so **a new entry is appended to the end of the file**. Keep it terse; the issue carries the depth. Each entry is preceded by exactly one blank line, which `scripts/check-decision-log-order.mjs` enforces along with the date order. The file is marked `merge=union` in `.gitattributes`, so two branches that each append an entry merge without a conflict.
+Oldest first, one entry per closed decision, so **a new entry is appended to the end of the file**. Keep it terse; the issue carries the depth. Each entry is preceded by exactly one blank line, which `.claude/skills/decision-log/scripts/check-decision-log-order.mjs` enforces along with the date order. The file is marked `merge=union` in `.gitattributes`, so two branches that each append an entry merge without a conflict.
 
 ```markdown
 ## YYYY-MM-DD: <short decision title> (<#issue or area>)
@@ -85,3 +85,11 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Scheduling only the origin: localizations would stay live after a scheduled unpublish. A listener that copies every Published change to localizations: it would override a localization taken down by hand.
 
 **Companion.** `UAMS-Web/aether-shared#124`, `UAMS-Web/uams-statamic#2037`.
+
+## 2026-12-14: The `statamic/cms` floor is `^6.43.2` (#44)
+
+**Decision.** `composer.json` requires `statamic/cms` `^6.43.2`, and the README states the same minimum. The repository owner decided it for every repository.
+
+**Why.** `uams-web/patches-statamic-cms` pins an exact 6.43 release, and the version in use is on the 6.43 line or later.
+
+**Rejected.** Keeping `^6.35`: CI tested 6.35.0 as the lowest allowed release, but none between it and the version in use, and no site runs those releases.

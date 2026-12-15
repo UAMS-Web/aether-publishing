@@ -16,7 +16,7 @@ Handles, field names and what the workflow and the gate do are unchanged from th
 ## Requirements
 
 - PHP 8.4 or later
-- Statamic 6.35 or later
+- Statamic 6.43.2 or later
 
 ## Installation
 
