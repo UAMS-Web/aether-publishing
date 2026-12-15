@@ -127,7 +127,7 @@ class RevertPublisherOnlyChanges
 
         // A localization that stored no author of its own goes on reading its origin's, and one
         // that stored an empty author has none, so the key's presence decides, not its value
-        if (array_key_exists('author', (array) $entry->getOriginal())) {
+        if (data_has($entry->getOriginal(), 'author')) {
             $stored->set('author', $entry->getOriginal('author'));
         } else {
             $stored->remove('author');
