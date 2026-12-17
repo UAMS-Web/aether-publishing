@@ -2,7 +2,7 @@ The publishing switches, fields, settings, permissions and log messages of the p
 
 ## Published and Editors Only
 
-Since v0.4.0 an entry's state is two switches. The Editors Only field comes from `uams-web/aether-shared` 0.14 or later. **Published** is Statamic's own switch, and nothing here changes it on save. **Editors Only** (`editors_only`) limits a published entry to super users and those with `publish {collection} entries`. Statamic itself stops anyone without that permission from turning Published on in the Control Panel, and this add-on puts back their turning Editors Only off.
+Since v0.4.0 an entry's state is two switches. The Editors Only field comes from `uams-web/aether-shared` 0.15 or later. **Published** is Statamic's own switch, and nothing here changes it on save. **Editors Only** (`editors_only`) limits a published entry to super users and those with `publish {collection} entries`. Statamic itself stops anyone without that permission from turning Published on in the Control Panel, and this add-on puts back their turning Editors Only off.
 
 The `status_and_visibility` field of earlier releases is no longer read. An entry that stores `status_and_visibility: private` is public until it is converted to `editors_only: true`.
 
