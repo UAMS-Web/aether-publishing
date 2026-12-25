@@ -13,7 +13,8 @@ name: CI
 # THE PIN. `uses:` names a release tag of the reusable workflow, never a branch, so a change to
 # the chain reaches this repository only when the tag here moves. The tag is moved by hand or by a
 # Dependabot pull request: `.github/dependabot.yml` does not ignore this pin.
-# The call passes no inputs, so the chain's defaults apply: among them, mutation testing over `src/`.
+# The call passes one input, `compatibility-highest`, so the chain's defaults apply for every other:
+# among them, mutation testing over `src/`.
 #
 # RUN_REMOTE_CI: budget kill-switch.
 # GitHub Actions minutes bill at the organization level, one pool shared by every UAMS-Web
@@ -71,6 +72,10 @@ jobs:
   # The shared chain. Its checks report as `checks / <job name> (<operating system>)`.
   checks:
     uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.37.0
+    with:
+      # Raises `statamic/cms` to the newest release the constraint allows, in the runner only, and
+      # runs `composer stan` and `composer test` against it (UAMS-Web/aether-publishing#70).
+      compatibility-highest: true
     # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
     if: vars.RUN_REMOTE_CI != 'false'
 
