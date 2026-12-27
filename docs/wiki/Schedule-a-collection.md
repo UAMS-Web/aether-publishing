@@ -13,6 +13,8 @@ Some collections need entries to go live, or come down, at a time an editor choo
 4. To hold an entry back until `publish_at`, turn its Published switch off.
 5. Set the times and save. Only a user who [may publish the entry](Reference.md#permissions) can set or change them. Another user's change is put back, except that clearing `publish_at` is kept.
 
+The entry listing's **Schedule** column then says when each entry goes live or comes down. See [Reference](Reference.md#the-schedule-column).
+
 ## What happens when a time passes
 
 - A due `publish_at` publishes an unpublished entry.
