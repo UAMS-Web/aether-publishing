@@ -10,6 +10,7 @@ use Statamic\Facades\Collection;
 use Statamic\Facades\Entry as EntryFacade;
 use Statamic\Facades\Site;
 use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
+use UAMSWeb\Aether\Publishing\Support\Entries\Restriction;
 
 /**
  * End-to-end coverage that the cache-skip headers {@see ProtectEntry} sets reach
@@ -78,8 +79,13 @@ it('sends the protected header with the password prompt', function (): void {
     $response->assertSee('Password Required');
 });
 
-it('names the language of the site the shipped password prompt is shown on', function (string $url, string $language): void {
-    // Two languages, so a page that named the default site's language on every site would fail.
+/**
+ * Give the probe collection an English site at `/` and a Spanish one at `/health/`.
+ *
+ * Two languages, so a page that named the default site's language on every site would fail.
+ */
+function cacheProbeSites(): void
+{
     Site::setSites([
         'default' => ['name' => 'Default', 'url' => '/', 'locale' => 'en_US'],
         'health' => ['name' => 'Health', 'url' => '/health/', 'locale' => 'es_US'],
@@ -89,17 +95,33 @@ it('names the language of the site the shipped password prompt is shown on', fun
     $collection = Collection::findByHandle('cache_probe');
     $collection->sites(['default', 'health']);
     $collection->save();
+}
 
-    cacheProbeEntry('language-probe', ['password_protected' => true]);
-    cacheProbeEntry('language-probe-health', ['password_protected' => true], 'health');
+it('names the language of the site the shipped password prompt is shown on', function (string $site, string $url, string $language): void {
+    cacheProbeSites();
+    cacheProbeEntry('language-probe', ['password_protected' => true], $site);
 
     $this->get($url)
         ->assertOk()
         ->assertSee('Password Required')
         ->assertSee('<html lang="'.$language.'">', false);
 })->with([
-    'en_US' => ['/language-probe', 'en'],
-    'es_US' => ['/health/language-probe-health', 'es'],
+    'en_US' => ['default', '/language-probe', 'en'],
+    'es_US' => ['health', '/health/language-probe', 'es'],
+]);
+
+it('names the language of the site the shipped restricted page is shown on', function (string $site, string $url, string $language): void {
+    cacheProbeSites();
+    cacheProbeEntry('language-probe', [], $site);
+    supplyRestrictions(['cache-probe-language-probe' => new Restriction]);
+
+    $this->get($url)
+        ->assertForbidden()
+        ->assertSee('Restricted Content')
+        ->assertSee('<html lang="'.$language.'">', false);
+})->with([
+    'en_US' => ['default', '/language-probe', 'en'],
+    'es_US' => ['health', '/health/language-probe', 'es'],
 ]);
 
 it("shows the host's password prompt view when the host has one", function (): void {
