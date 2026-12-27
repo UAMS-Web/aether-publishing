@@ -108,6 +108,9 @@ function statusBlueprint(string $collection, string $path, ?string $route = null
     $blueprint->setHandle('person');
     $blueprint->setNamespace('collections.'.$collection);
 
+    // Forget the saved blueprint, whose cached contents this one would otherwise read by its name
+    Blink::flush();
+
     EntryBlueprintFound::dispatch($blueprint);
 
     return $blueprint;
