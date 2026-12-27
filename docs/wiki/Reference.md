@@ -13,6 +13,13 @@ The `status_and_visibility` field of earlier releases is no longer read. An entr
 | `editors_only` | Whether only editors may read the entry |
 | `publish_at` | When the job publishes the entry |
 | `unpublish_at` | When the job unpublishes the entry |
+| `schedule_status` | What the schedule will do to the entry. Added by the add-on and never stored |
+
+### The Schedule column
+
+In the Control Panel, the entry listing of a registered collection has a **Schedule** column, and the edit form shows the same line. It tells a scheduled draft from an ordinary one: `Goes live Jan 5, 2027, 8:00 AM`, `Comes down Jun 30, 2027, 5:00 PM`, or both. It is empty when the schedule will change nothing, such as an unpublish time on a draft. Times are in `statamic.system.display_timezone`, and a localization shows its origin's schedule.
+
+The add-on adds the field itself where the blueprint has `publish_at` or `unpublish_at`, so a blueprint does not list it. An editor who has saved their own columns for the collection turns it on under the listing's column settings. The collection has to be registered in a provider's `register()` method; one registered later has the column with no values.
 
 ## Settings
 
