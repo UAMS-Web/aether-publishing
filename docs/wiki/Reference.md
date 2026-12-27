@@ -13,9 +13,11 @@ The `status_and_visibility` field of earlier releases is no longer read. An entr
 | `editors_only` | Whether only editors may read the entry |
 | `publish_at` | When the job publishes the entry |
 | `unpublish_at` | When the job unpublishes the entry |
-| `schedule_status` | What the schedule will do to the entry. Added by the add-on and never stored |
+| `schedule_status` | What the schedule will do to the entry. Added by the add-on and never stored. Not released yet: merged after v0.5.1 |
 
 ### The Schedule column
+
+**Not released yet:** merged after v0.5.1.
 
 In the Control Panel, the entry listing of a registered collection has a **Schedule** column, and the edit form shows the same line. It tells a scheduled draft from an ordinary one: `Goes live Jan 5, 2027, 8:00 AM`, `Comes down Jun 30, 2027, 5:00 PM`, or both. It is empty when the schedule will change nothing, such as an unpublish time on a draft. Times are in `statamic.system.display_timezone`, and a localization shows its origin's schedule.
 
@@ -45,7 +47,7 @@ The password is read from `visibility_password` and checked against its hash. Th
 
 The prompt is the view `password_prompt` when the host has one, and `aether-publishing::password_prompt` otherwise.
 
-`{{ can_view_private_entry :id="entry_id" }}` is true when the current user may view the `private` entry with that id.
+`{{ can_view_private_entry :id="entry_id" }}` is true when the current user may view the Editors Only entry with that id.
 
 ## Restricted entries
 
@@ -67,12 +69,12 @@ The gate covers an entry's own page. Each place that lists entries has to leave 
 
 | Where | What to use |
 | --- | --- |
-| Collection and search tags | `query_scope="hide_unreadable_entries"`, which drops `private` and restricted entries the visitor cannot read |
+| Collection and search tags | `query_scope="hide_unreadable_entries"`, which drops Editors Only and restricted entries the visitor cannot read |
 | Navigation and other links | `{{ can_view_entry :id="entry_id" }}` |
 | A search suggestion filter or other PHP | `EntryAccess::canView($entry)` |
 | A sitemap or feed, which every visitor reads | `EntryAccess::isRestricted($entry)`, and leave those out |
 
-With Statamic's static caching on, a page that offers a `private` or restricted entry to someone who may read it is not stored. A guest's page is stored, and a signed-in visitor can be served that stored copy, so put a listing or menu that should differ for them inside `{{ nocache }}`. Do not put such a listing or menu inside a `{{ cache }}` block, `scope="user"` included: a stored fragment is replayed without asking who may read it, so the page it sits on can then be stored.
+With Statamic's static caching on, a page that offers an Editors Only or restricted entry to someone who may read it is not stored. A guest's page is stored, and a signed-in visitor can be served that stored copy, so put a listing or menu that should differ for them inside `{{ nocache }}`. Do not put such a listing or menu inside a `{{ cache }}` block, `scope="user"` included: a stored fragment is replayed without asking who may read it, so the page it sits on can then be stored.
 
 `EntryAccess` is `UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess`. The REST and GraphQL APIs do not apply it. A full static cache is served by the web server without the gate, so a package that restricts an entry invalidates the pages already cached for it.
 
