@@ -88,9 +88,9 @@ function statusEntry(bool $published, array $schedule = [], string $slug = 'pat'
  * @param  string  $collection  The collection the blueprint belongs to.
  * @param  string  $path  The address of the request.
  * @param  string|null  $route  The name of the request's route.
- * @param  bool  $scheduled  Whether the blueprint has the schedule fields.
+ * @param  string|null  $schedule  The schedule field the blueprint has, or null for none.
  */
-function statusBlueprint(string $collection, string $path, ?string $route = null, bool $scheduled = true): Blueprint
+function statusBlueprint(string $collection, string $path, ?string $route = null, ?string $schedule = 'unpublish_at'): Blueprint
 {
     $request = Request::create($path);
     $request->setRouteResolver(function () use ($path, $route): Route {
@@ -103,7 +103,7 @@ function statusBlueprint(string $collection, string $path, ?string $route = null
     /** @var Blueprint $blueprint */
     $blueprint = BlueprintFacade::makeFromFields(array_merge(
         ['title' => ['type' => 'text']],
-        $scheduled ? ['unpublish_at' => ['type' => 'date', 'time_enabled' => true]] : [],
+        $schedule === null ? [] : [$schedule => ['type' => 'date', 'time_enabled' => true]],
     ));
     $blueprint->setHandle('person');
     $blueprint->setNamespace('collections.'.$collection);
@@ -134,6 +134,7 @@ it('says what the schedule will do to an entry', function (bool $published, ?str
     'a draft with both at one instant' => [false, '2027-01-05 14:00', '2027-01-05 14:00', null],
     'a published entry with both at one instant' => [true, '2027-01-05 14:00', '2027-01-05 14:00', 'Comes down Jan 5, 2027, 8:00 AM'],
     'a draft whose publish time has passed, waiting for the job' => [false, '2026-06-15 16:55', null, 'Goes live Jun 15, 2026, 11:55 AM'],
+    'a draft whose publish time has passed, with an unpublish time to come' => [false, '2026-06-15 16:55', '2027-06-30 22:00', 'Goes live Jun 15, 2026, 11:55 AM. Comes down Jun 30, 2027, 5:00 PM'],
     'a draft whose times have both passed, unpublish later' => [false, '2026-06-15 16:50', '2026-06-15 17:00', null],
     'a published entry whose times have both passed, publish later' => [true, '2026-06-15 17:00', '2026-06-15 16:50', null],
 ]);
@@ -214,18 +215,35 @@ it('adds the field beside the schedule fields', function (): void {
     $field = mustBe(Field::class, $blueprint->field(AddScheduleStatusField::FIELD), 'the Schedule field');
 
     expect($blueprint->hasFieldInTab(AddScheduleStatusField::FIELD, 'publishing'))->toBeTrue()
-        ->and($field->visibility())->toBe('computed')
+        ->and($field->config())->toMatchArray([
+            'type' => 'text',
+            'display' => 'Schedule',
+            'instructions' => 'What the schedule will do to this entry, and when. Empty when nothing is scheduled. It updates when the entry is saved.',
+            'visibility' => 'computed',
+            'listable' => true,
+            'localizable' => false,
+        ])
         ->and($field->isVisibleOnListing())->toBeTrue();
 });
 
-it('adds the field only to a scheduled blueprint in the Control Panel', function (string $collection, string $path, ?string $route, bool $scheduled, bool $expected): void {
-    $blueprint = statusBlueprint($collection, $path, $route, $scheduled);
+it('adds the field only to a scheduled blueprint in the Control Panel', function (string $collection, string $path, ?string $route, ?string $schedule, bool $expected): void {
+    $blueprint = statusBlueprint($collection, $path, $route, $schedule);
 
     expect($blueprint->hasField(AddScheduleStatusField::FIELD))->toBe($expected);
 })->with([
-    'an entry screen' => ['people', '/cp/collections/people', 'statamic.cp.collections.show', true, true],
-    'the front end' => ['people', '/people/pat', null, true, false],
-    'the blueprint editor' => ['people', '/cp/fields/blueprints/collections/people/person/edit', 'statamic.cp.blueprints.collections.edit', true, false],
-    'a collection that is not registered' => ['unscheduled', '/cp/collections/unscheduled', null, true, false],
-    'a blueprint with no schedule field' => ['people', '/cp/collections/people', null, false, false],
+    'an entry screen' => ['people', '/cp/collections/people', 'statamic.cp.collections.show', 'unpublish_at', true],
+    'a blueprint with a publish time only' => ['people', '/cp/collections/people', 'statamic.cp.collections.show', 'publish_at', true],
+    'the front end' => ['people', '/people/pat', null, 'unpublish_at', false],
+    'the blueprint editor' => ['people', '/cp/fields/blueprints/collections/people/person/edit', 'statamic.cp.blueprints.collections.edit', 'unpublish_at', false],
+    'a collection that is not registered' => ['unscheduled', '/cp/collections/unscheduled', null, 'unpublish_at', false],
+    'a blueprint with no schedule field' => ['people', '/cp/collections/people', null, null, false],
 ]);
+
+it('leaves an entry with no blueprint alone', function (): void {
+    app()->instance('request', Request::create('/cp/collections/people'));
+    $event = new EntryBlueprintFound(null);
+
+    app(AddScheduleStatusField::class)->handle($event);
+
+    expect($event->blueprint)->toBeNull();
+});

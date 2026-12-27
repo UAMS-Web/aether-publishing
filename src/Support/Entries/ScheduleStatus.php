@@ -95,13 +95,9 @@ final class ScheduleStatus
      */
     private function time(Entry $origin, string $handle): ?CarbonInterface
     {
-        // Skip the blueprint for an entry with no schedule, which is most of a listing
-        if (\in_array($origin->get($handle), [null, ''], true)) {
-            return null;
-        }
-
+        /** @var Value $value */
         $value = $origin->augmentedValue($handle);
-        $time = $value instanceof Value ? $value->value() : $value;
+        $time = $value->value();
 
         return $time instanceof CarbonInterface ? $time : null;
     }

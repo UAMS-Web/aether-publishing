@@ -42,8 +42,8 @@ final readonly class AddScheduleStatusField
             return;
         }
 
-        $scheduled = array_map(fn (string $collection): string => 'collections.'.$collection, $this->collections->all());
-        if (! \in_array($blueprint->namespace(), $scheduled, true)) {
+        $isBlueprintOf = fn (string $collection): bool => $blueprint->namespace() === 'collections.'.$collection;
+        if (! array_any($this->collections->all(), $isBlueprintOf)) {
             return;
         }
 
