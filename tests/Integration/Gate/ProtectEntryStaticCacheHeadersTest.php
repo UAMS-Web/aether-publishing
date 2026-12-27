@@ -86,6 +86,9 @@ it('sends the protected header with the password prompt', function (): void {
  */
 function cacheProbeSites(): void
 {
+    // Without multisite, Statamic keeps every collection on the default site alone
+    config(['statamic.editions.pro' => true, 'statamic.system.multisite' => true]);
+
     Site::setSites([
         'default' => ['name' => 'Default', 'url' => '/', 'locale' => 'en_US'],
         'health' => ['name' => 'Health', 'url' => '/health/', 'locale' => 'es_US'],
