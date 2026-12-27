@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\View;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry as EntryFacade;
+use Statamic\Facades\Site;
 use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
 
 /**
@@ -41,18 +42,18 @@ beforeEach(function (): void {
 });
 
 /**
- * Persist a published entry at `/{slug}` with the given gate fields.
+ * Persist a published entry at `/{slug}` of the given site, with the given gate fields.
  *
  * @param  array<string, mixed>  $data
  */
-function cacheProbeEntry(string $slug, array $data): void
+function cacheProbeEntry(string $slug, array $data, string $site = 'default'): void
 {
     /** @var Entry $entry */
     $entry = EntryFacade::make();
     $entry->collection('cache_probe');
     $entry->id('cache-probe-'.$slug);
     $entry->slug($slug);
-    $entry->locale('default');
+    $entry->locale($site);
     $entry->published(true);
     $entry->data(['title' => 'Probe '.$slug] + $data);
     $entry->saveQuietly();
@@ -76,6 +77,30 @@ it('sends the protected header with the password prompt', function (): void {
     $response->assertHeader('X-Statamic-Protected', 'true');
     $response->assertSee('Password Required');
 });
+
+it('names the language of the site the shipped password prompt is shown on', function (string $url, string $language): void {
+    // Two languages, so a page that named the default site's language on every site would fail.
+    Site::setSites([
+        'default' => ['name' => 'Default', 'url' => '/', 'locale' => 'en_US'],
+        'health' => ['name' => 'Health', 'url' => '/health/', 'locale' => 'es_US'],
+    ]);
+
+    /** @var Statamic\Entries\Collection $collection */
+    $collection = Collection::findByHandle('cache_probe');
+    $collection->sites(['default', 'health']);
+    $collection->save();
+
+    cacheProbeEntry('language-probe', ['password_protected' => true]);
+    cacheProbeEntry('language-probe-health', ['password_protected' => true], 'health');
+
+    $this->get($url)
+        ->assertOk()
+        ->assertSee('Password Required')
+        ->assertSee('<html lang="'.$language.'">', false);
+})->with([
+    'en_US' => ['/language-probe', 'en'],
+    'es_US' => ['/health/language-probe-health', 'es'],
+]);
 
 it("shows the host's password prompt view when the host has one", function (): void {
     cacheProbeEntry('own-view-probe', ['password_protected' => true]);
