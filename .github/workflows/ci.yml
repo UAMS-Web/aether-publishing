@@ -71,7 +71,7 @@ permissions:
 jobs:
   # The shared chain. Its checks report as `checks / <job name> (<operating system>)`.
   checks:
-    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.37.0
+    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.41.0
     with:
       # Raises `statamic/cms` to the newest release the constraint allows, in the runner only, and
       # runs `composer stan` and `composer test` against it (UAMS-Web/aether-publishing#70).
