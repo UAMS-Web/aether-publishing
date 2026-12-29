@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="{{ \Statamic\Facades\Site::current()->shortLocale() }}">
 <head>
     <title>Enter Password</title>
 </head>

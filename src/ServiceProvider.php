@@ -9,15 +9,20 @@ use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Http\Kernel;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
+use Statamic\Entries\Entry;
+use Statamic\Events\EntryBlueprintFound;
 use Statamic\Events\EntrySaving;
+use Statamic\Facades\Collection;
 use Statamic\Http\Middleware\StacheLock;
 use Statamic\Providers\AddonServiceProvider;
 use Statamic\Statamic;
 use UAMSWeb\Aether\Publishing\Http\Middleware\MarkProtectedEntryUncacheable;
 use UAMSWeb\Aether\Publishing\Http\Middleware\ProtectEntry;
 use UAMSWeb\Aether\Publishing\Jobs\ApplyScheduledPublishing;
+use UAMSWeb\Aether\Publishing\Listeners\AddScheduleStatusField;
 use UAMSWeb\Aether\Publishing\Listeners\RevertPublisherOnlyChanges;
 use UAMSWeb\Aether\Publishing\Support\Entries\EntryAccess;
+use UAMSWeb\Aether\Publishing\Support\Entries\ScheduleStatus;
 
 /**
  * Service provider for the add-on.
@@ -51,10 +56,10 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
-     * Register the publishing listener and merge the configuration before Statamic boots the add-on.
+     * Register the listeners and merge the configuration before Statamic boots the add-on.
      *
-     * The listener that puts back a schedule a non-publisher changed is named in `$listen`
-     * here, and only here: {@see autoloadFilesFromFolder()} switches Statamic's discovery of
+     * The listener that puts back a schedule a non-publisher changed, and the one that adds the
+     * Schedule field, are named in `$listen` here, and only here: {@see autoloadFilesFromFolder()} switches Statamic's discovery of
      * `src/Listeners` off, so the registration is explicit and happens once. The configuration keeps the
      * `scheduled_publishing` name it has in the site, so Statamic's own merge of `config/<handle>.php`
      * is not used, and the merge happens here because the schedule reads it before `bootAddon()` runs.
@@ -63,6 +68,7 @@ class ServiceProvider extends AddonServiceProvider
     {
         $this->listen = [
             EntrySaving::class => [RevertPublisherOnlyChanges::class],
+            EntryBlueprintFound::class => [AddScheduleStatusField::class],
         ];
 
         $this->mergeConfigFrom(__DIR__.'/../config/scheduled_publishing.php', 'scheduled_publishing');
@@ -81,8 +87,29 @@ class ServiceProvider extends AddonServiceProvider
             __DIR__.'/../config/scheduled_publishing.php' => config_path('scheduled_publishing.php'),
         ], 'aether-publishing-config');
 
+        // Describe each scheduled entry's schedule in the Control Panel
+        $this->bootScheduleStatus();
+
         // Gate every frontend request
         $this->bootAccessGate();
+    }
+
+    /**
+     * Compute the Schedule field's value on every scheduled collection.
+     *
+     * Every provider has run `register()` by now, which is where a collection is registered.
+     */
+    private function bootScheduleStatus(): void
+    {
+        $status = new ScheduleStatus;
+
+        foreach ($this->app->make(ScheduledPublishingCollections::class)->all() as $collection) {
+            Collection::computed(
+                $collection,
+                AddScheduleStatusField::FIELD,
+                fn (Entry $entry, mixed $_stored): ?string => $status->describe($entry),
+            );
+        }
     }
 
     /**
@@ -148,8 +175,8 @@ class ServiceProvider extends AddonServiceProvider
      * List the classes Statamic would discover in a folder of the add-on, except listeners.
      *
      * Statamic registers every class in `src/Listeners` that has a `handle()` method. This add-on
-     * names its listener in `$listen` instead, so the host's own registration of the same class
-     * cannot be mistaken for the add-on's, and a second listener added to the folder is not
+     * names its listeners in `$listen` instead, so the host's own registration of the same class
+     * cannot be mistaken for the add-on's, and another listener added to the folder is not
      * registered by accident.
      *
      * @param  string  $folder  The folder under the add-on's `src`.
